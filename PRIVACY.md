@@ -158,6 +158,10 @@ financial advice.
 
 ## When NOT to enable Dead Man's Switch or Duress PIN
 
+**Neither is ready to rely on.** The duress PIN is not available yet: it cannot be set, and the
+lock screen does not recognise one. The dead man's switch is unfinished and could wipe a phone
+even though its owner checked in. The advice below is for when they are ready.
+
 These features destroy your data when they fire. That is the point — and
 it is also the main way they can hurt you. Before enabling either, think
 honestly about whether your situation matches what they are designed for.
@@ -198,8 +202,7 @@ honestly about whether your situation matches what they are designed for.
 **If you are unsure**, leave both features disabled. Burner mode, Tor
 routing, hardened messenger choices, and the rest of LETHE's defaults
 already provide a strong privacy posture without any destructive trigger.
-You can enable DMS or Duress PIN later in Settings once your situation is
-clearer.
+You can decide later, once they are ready and your situation is clearer.
 
 **Consult a lawyer** in your jurisdiction if there is any chance legal
 preservation obligations may apply to you.

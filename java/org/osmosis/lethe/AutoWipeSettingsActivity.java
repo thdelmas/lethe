@@ -42,7 +42,6 @@ public class AutoWipeSettingsActivity extends Activity {
     private static final String K_DMS          = "persist.lethe.aw.dms.enabled";
     private static final String K_ER           = "persist.lethe.aw.er.enabled";
     private static final String K_PANIC        = "persist.lethe.aw.panic.enabled";
-    private static final String K_DURESS       = "persist.lethe.aw.duress.enabled";
     private static final String K_USB          = "persist.lethe.aw.usb.enabled";
 
     // Legacy keys honored as read-only fallback so the toggle reflects a
@@ -73,7 +72,7 @@ public class AutoWipeSettingsActivity extends Activity {
         addDescription(root,
             "Which triggers should wipe the device. Each runs through the "
             + "same wipe path (DPM.wipeData, system_server domain). "
-            + "Failed-unlock, duress, DMS, and USB triggers are silent; "
+            + "Failed-unlock, DMS, and USB triggers are silent; "
             + "panic press shows a 5s cancel window; every-restart wipes "
             + "at post-fs-data on the legacy script (DPM would reboot-loop "
             + "on every boot).");
@@ -94,7 +93,10 @@ public class AutoWipeSettingsActivity extends Activity {
         addToggle(root, "5× power-button press wipes", K_PANIC, null);
 
         addSection(root, "Duress PIN");
-        addToggle(root, "Duress PIN entry wipes silently", K_DURESS, null);
+        // No switch: nothing can set the PIN and the lock screen does not know
+        // one, so a switch would promise protection that is not there.
+        addDescription(root, "Not available yet. The lock screen does not "
+            + "recognise a duress PIN.");
 
         addSection(root, "USB signal");
         addToggle(root, "OSmosis remote USB trigger wipes", K_USB, null);

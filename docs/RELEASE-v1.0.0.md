@@ -33,7 +33,8 @@ v1.0 is R&D. What's actually live in the image:
 ## Coming in v1.1 (preview/in-flight)
 
 - **Full burner wipe** — `lethe-burner-wipe` launches in v1.0 and clears app-writable paths, but cm-14.1's `system_data_file` neverallow (`domain.te:495`) reserves writes under `/data/system` to init / installd / system_server / system_app with no extension hook for a custom domain. A clean every-reboot wipe needs an architectural rework — likely triggering Android's factory-reset path through recovery rather than a userspace `rm` sweep.
-- **Dead Man's Switch** — the missed-check-in escalation chain (lock → wipe → optional brick), duress PIN, hint-based recovery.
+- **Dead Man's Switch** — the missed-check-in escalation chain (lock → wipe → optional brick), hint-based recovery. Not in v1.0; do not rely on it.
+- **Duress PIN** — a second PIN that wipes the phone while seeming to unlock it. Not in v1.0: the lock screen does not recognise one.
 - **LETHE Agent** — the in-OS guardian. Provider-agnostic: bring your own LLM key. Cloud first, on-device for capable hardware.
 - **Void launcher** — minimalist clock-and-mascot home screen with gesture navigation.
 - **IPFS OTA** — Tor-routed Ed25519-signed firmware updates (no central update server).

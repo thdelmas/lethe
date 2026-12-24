@@ -25,7 +25,8 @@ v1.0 is R&D — the foundation, not the full product. What's actually live in th
 ## Coming in v1.1
 
 - **Full burner wipe** — `lethe-burner-wipe` launches in v1.0 and clears app-writable paths, but cm-14.1's `system_data_file` neverallow prevents a clean sweep of `/data/system` from any custom domain. The headline every-reboot wipe needs an architectural rework — likely triggering Android's factory-reset path through recovery rather than a userspace `rm` sweep.
-- **Dead Man's Switch** — opt-in escalation chain (lock → wipe → optional brick) on missed check-in. Duress PIN. First-boot wizard.
+- **Dead Man's Switch** — opt-in escalation chain (lock → wipe → optional brick) on missed check-in. First-boot wizard. **Not ready: do not rely on it yet.** Check-ins and the boot-time timer do not share the same file, so a phone could be wiped despite check-ins.
+- **Duress PIN** — a second PIN that wipes the phone while seeming to unlock it. **Not available yet:** the lock screen does not recognise one.
 - **Mesh signaling (preview)** — short-range BLE heartbeat between devices in your trust ring as DMS transport. Not a messenger — for conversations install [Briar](https://briarproject.org) or [Molly-FOSS](https://molly.im).
 - **Panic wipe** — 5× power button press, 5-second cancel window. Same `system_data_file` constraint as burner wipe — ships when that's resolved.
 - **IPFS OTA** — firmware updates resolved via signed IPNS, fetched via Tor SOCKS, Ed25519-verified.

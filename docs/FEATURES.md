@@ -60,11 +60,16 @@ Full wipe on every boot unless disabled in Settings > Privacy > Burner Mode. Con
 - **Wipe scope:** `/data`, internal storage, eSIM profiles, Wi-Fi, Bluetooth pairings, clipboard, notifications
 - **Identity rotation:** MAC, Android ID, and serial randomised post-wipe
 
-### Dead man's switch (OFF by default — first-boot wizard asks)
+### Dead man's switch — **not ready, do not rely on it**
+Check-ins and the boot-time timer do not yet share the same file, so a phone could be wiped despite check-ins. The intended design:
+
 Silence is the trigger: no signal is ever sent. Check-in via bland "Scheduled maintenance pending" notification.
 - Intervals: 12h / 24h (default) / 48h / 72h / 7d
-- Separate dead-man passphrase, optional duress PIN
+- Separate dead-man passphrase
 - **Escalation:** lock (immediate) → wipe (+1h) → brick (+2h, opt-in, OSmosis USB recovery only)
+
+### Duress PIN — **not available yet**
+A second PIN that wipes the phone while seeming to unlock it. The wipe path exists, but there is no way to set the PIN and the lock screen does not recognise one.
 
 ### Mesh signaling — **preview** (OFF by default)
 The LETHE mesh is a **dead man's switch transport, not a chat network.**

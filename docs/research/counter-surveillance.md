@@ -195,7 +195,8 @@ Enter a special PIN on the lock screen → silent wipe instead of unlock.
 - GrapheneOS: native duress PIN support (2025)
 - Wasted: Android app, wipe on emergency trigger (tile, shortcut, broadcast)
 - PanicKit (Guardian Project): Android library, any app can respond to panic
-- Lethe: already has duress PIN in dead man's switch (`init.lethe-deadman.rc`)
+- Lethe: wipe path only (`init.lethe-deadman.rc`); no PIN setup or lock-screen
+  support yet
 
 **Lethe improvement:** PanicKit integration — on duress PIN, trigger not just
 data wipe but also: clear RAM, kill Tor circuits, broadcast "duress" signal

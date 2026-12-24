@@ -76,7 +76,8 @@ Use Guardian Project's PanicKit framework for app-level panic response.
 
 **Partially implemented:**
 - Panic wipe (5x power press) via PanicPressService.java
-- Duress PIN receiver via DuressPinReceiver.java
+- Duress PIN: only the receiving end (DuressPinReceiver.java). Setting a PIN and
+  recognising it on the lock screen are still TODO, so the feature does not work yet
 - PanicKit broadcast integration and Tor circuit kill still TODO
 
 ### Default-deny input firewall — DONE

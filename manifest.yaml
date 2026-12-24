@@ -233,7 +233,7 @@ features:
       sim_change: false             # Optional: wipe if SIM card is swapped
       usb_signal: true              # OSmosis can trigger wipe via USB command
       dead_mans_switch: true        # Missed check-in triggers escalation
-      duress_pin: false             # Fake-unlock PIN that silently wipes
+      duress_pin: false             # Not available yet: no PIN setup or lock-screen support
     wipe_scope:
       user_data: true               # /data partition — apps, accounts, messages
       internal_storage: true        # Photos, downloads, documents
@@ -292,6 +292,7 @@ features:
         property: "persist.lethe.aw.panic.enabled"
       duress_pin:
         default: false
+        available: false            # No PIN setup or lock-screen support yet; not shown in Settings
         property: "persist.lethe.aw.duress.enabled"
       usb_signal:
         default: false
@@ -370,6 +371,7 @@ features:
           not_stored_on_device: true    # Hint prompt is display-only — LETHE never keeps it
 
         - screen: duress_pin
+          available: false          # Do not show: no PIN setup or lock-screen support yet
           title: "Set a duress PIN (optional)"
           body: >
             A duress PIN looks like it unlocks your phone normally.

@@ -142,7 +142,8 @@ When v1.1 ships, the agent's API key will live in /persist (survives the burner-
 - **Android ID rotation** — currently bound to the burner-wipe path; lands when full wipe lands.
 - **LETHE agent** — in-OS AI guardian with tool calling, provider-agnostic (bring your own key), on-device models for capable hardware.
 - **Void launcher** — minimalist clock + mascot home screen with gesture navigation.
-- **Dead man's switch** — missed-check-in escalation chain (lock → wipe → optional brick) with duress PIN and hint-based recovery.
+- **Dead man's switch** — missed-check-in escalation chain (lock → wipe → optional brick) with hint-based recovery. Not usable yet.
+- **Duress PIN** — a second PIN that wipes the phone while seeming to unlock it. Not usable yet: the lock screen does not recognise one.
 - **Panic wipe** — 5× power-button press = instant wipe. Same `system_data_file` constraint as full burner wipe; ships with it.
 - **Mesh signaling preview** — short-range BLE heartbeat between trust-ring devices as DMS transport (chat lives in Briar/Molly, not the mesh).
 - **IPFS OTA** — Tor-routed, Ed25519-signed firmware updates.

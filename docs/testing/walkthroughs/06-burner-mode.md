@@ -73,6 +73,8 @@ Burner mode erases everything when the phone restarts. This tests whether the us
 
 ## 6.6 — Duress PIN
 
+**Not testable yet:** the PIN cannot be set and the lock screen does not recognise one.
+
 1. Set up a duress PIN (Settings or during setup)
 2. Lock the phone
 3. Enter the duress PIN on the lock screen

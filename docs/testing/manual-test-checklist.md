@@ -101,7 +101,7 @@ You need:
 - [ ] **6.3** MAC + Android ID randomized on each boot — [steps](walkthroughs/06-burner-mode.md#63--is-the-identity-randomized)
 - [ ] **6.4** User can find the toggle and turn it off, data persists — [steps](walkthroughs/06-burner-mode.md#64--can-the-user-turn-it-off)
 - [ ] **6.5** Panic wipe (power 5x) works fast — [steps](walkthroughs/06-burner-mode.md#65--emergency-wipe)
-- [ ] **6.6** Duress PIN wipes silently while looking like a normal unlock — [steps](walkthroughs/06-burner-mode.md#66--duress-pin)
+- [ ] **6.6** (not testable yet: no PIN setup or lock-screen support) Duress PIN wipes silently while looking like a normal unlock — [steps](walkthroughs/06-burner-mode.md#66--duress-pin)
 
 ---
 
