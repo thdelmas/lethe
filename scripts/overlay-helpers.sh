@@ -83,6 +83,33 @@ LETHE_APR
     fi
 }
 
+# Drop Google's on-device assistant apps from Pixel vendor packages (no-op
+# where there are none). Device Personalization can read contacts, SMS, the
+# microphone and the camera, and downloads from Google through Device
+# Intelligence. Carrier, eSIM and radio apps stay: calls and data need them.
+# The device overlay names Device Personalization as Android's provider for
+# captions, app suggestions and screen attention; blank is the AOSP default.
+# Arg: <props_target>
+lethe_strip_pixel_google_apps() {
+    [ "$1" = "vendor/lineage/config/common.mk" ] || return 0
+
+    local apps='(DevicePersonalizationPrebuilt|DeviceIntelligenceNetworkPrebuilt|AmbientSensePrebuilt|HotwordEnrollment)[A-Za-z0-9_]*'
+    local f
+    for f in vendor/google/*/*-vendor.mk; do
+        [ -f "$f" ] && grep -qE "^\s*$apps\s*\\\\?\s*$" "$f" || continue
+        sed -i -E "/^\s*$apps\s*\\\\?\s*$/d" "$f"
+        echo "  -> Stripped Google assistant apps from $f."
+    done
+
+    for f in device/google/*/overlay*/frameworks/base/core/res/res/values/config.xml; do
+        [ -f "$f" ] && grep -q '>com\.google\.android\.as[/<]' "$f" || continue
+        sed -i -E \
+            -e '/name="config_(default|system)/s#>com\.google\.android\.as(/[^<]*)?<#><#' \
+            -e '/name="config_adaptive_sleep_available"/s#>true<#>false<#' "$f"
+        echo "  -> Cleared Device Personalization as a system provider in $f."
+    done
+}
+
 # Modern-tree board-config fixups (no-op on cm-14.1). Android 15 hard-errors
 # on ELF prebuilts shipped through PRODUCT_COPY_FILES (it wants
 # cc_prebuilt_binary). LETHE ships two that way — system/bin/tor and the

@@ -90,6 +90,12 @@ features:
       - com.google.android.partnersetup
       - com.google.android.setupwizard
       - com.android.vending              # Play Store
+      # Pixel vendor apps
+      - com.google.android.as            # Device Personalization
+      - com.google.android.as.oss        # Its download helper
+      - com.google.intelligence.sense    # Ambient Sense
+      - com.android.hotwordenrollment.okgoogle
+      - com.android.hotwordenrollment.xgoogle
     packages_replace:
       # Replace Google-dependent components with FOSS alternatives
       - from: com.android.providers.contacts

@@ -222,6 +222,7 @@ esac
 # Modern-tree guards: strip product-config app entries (can't delete their
 # sources) + register the artifact-path allowlist. No-op on cm-14.1.
 lethe_modern_debloat_guards "$PROPS_TARGET"
+lethe_strip_pixel_google_apps "$PROPS_TARGET"
 
 # Modern-tree board fixups: allow ELF prebuilts (tor, lethe-agent) via
 # PRODUCT_COPY_FILES. No-op on cm-14.1.

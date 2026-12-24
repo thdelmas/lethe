@@ -16,6 +16,8 @@ Meant for the 300+ devices LineageOS supports; v1.0 was only run on one, the Gal
 ### Debloat
 Removes Google Play Services, GSF, Maps, YouTube, Play Store, setup wizard, and related telemetry. Replaces Trebuchet with the Void launcher.
 
+On Pixels, also removes Device Personalization and its download helper, Ambient Sense, and the "OK Google" apps. Live captions, smart text selection and "keep the screen on while I look at it" go with them. Google's carrier, Wi-Fi calling, eSIM and radio apps stay in the image, because calls and mobile data can depend on them.
+
 ### Network hardening
 - **DNS** — every name lookup goes through Tor, Android's own included. No lookups work until Tor has connected.
 - **Firewall** — default-deny, per-app grants, VPN lockdown kills network on drop.
