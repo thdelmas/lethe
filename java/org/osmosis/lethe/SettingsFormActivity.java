@@ -65,18 +65,35 @@ abstract class SettingsFormActivity extends Activity {
         }
     }
 
+    /** Empty the form so a subclass can build it again. */
+    protected void clearForm() {
+        textFields.clear();
+        root.removeAllViews();
+    }
+
+    /** Commit every field now, before acting on what was typed. False when
+     *  one was rejected. */
+    protected boolean flushFields() {
+        boolean ok = true;
+        for (EditText et : new ArrayList<>(textFields)) {
+            ok &= commitField(et, (TextCommitter) et.getTag());
+        }
+        return ok;
+    }
+
     /** Append the form's widgets to {@link #root}. */
     protected abstract void buildForm();
 
     // --- UI helpers ---------------------------------------------------------
 
-    protected void addDescription(String text) {
+    protected TextView addDescription(String text) {
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setTextColor(0xFFAAAAAA);
         tv.setPadding(0, 0, 0, dp(12));
         root.addView(tv);
+        return tv;
     }
 
     protected void addSection(String title) {
@@ -142,18 +159,23 @@ abstract class SettingsFormActivity extends Activity {
                 return false;  // let the IME dismiss/advance as usual
             }
         });
+        et.setTag(committer);
         textFields.add(et);
         root.addView(et);
         return et;
     }
 
-    private void commitField(EditText et, TextCommitter committer) {
-        if (committer.commit(et.getText().toString().trim())) {
+    private boolean commitField(EditText et, TextCommitter committer) {
+        // Removing a focused field fires its focus loss; it is no longer ours.
+        if (!textFields.contains(et)) return true;
+        boolean ok = committer.commit(et.getText().toString().trim());
+        if (ok) {
             et.setBackgroundColor(Color.TRANSPARENT);
         } else {
             et.setBackgroundColor(0x33FF6961);
             toast("Invalid value — not saved");
         }
+        return ok;
     }
 
     protected void toast(String msg) {

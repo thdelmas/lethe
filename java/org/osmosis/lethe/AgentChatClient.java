@@ -14,6 +14,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * HTTP client for LETHE chat (lethe#188, Route 3).
@@ -48,12 +49,6 @@ final class AgentChatClient {
     /** Session-stable redaction store; reset by ChatActivity on /clear. */
     private LetheRedact.Store redactStore;
 
-    /** Resolved chat target. format is "anthropic" or "openai". */
-    private static final class Provider {
-        String name, endpoint, format, key, model;
-        boolean isLocal;
-    }
-
     void resetRedactStore() { redactStore = null; }
 
     /** POST the conversation; stream or fetch the reply through the listener. */
@@ -64,8 +59,8 @@ final class AgentChatClient {
     }
 
     private void doSend(JSONArray messages, final Listener listener) {
-        Provider p = resolveProvider();
-        if (p.isLocal) {
+        LlmProviders.Active p = resolveProvider();
+        if (p.isLocal()) {
             sendLocalStreaming(messages, p, listener);
         } else {
             sendCloud(messages, p, listener);
@@ -74,7 +69,7 @@ final class AgentChatClient {
 
     // --- local (streaming) --------------------------------------------------
 
-    private void sendLocalStreaming(JSONArray messages, Provider p,
+    private void sendLocalStreaming(JSONArray messages, LlmProviders.Active p,
                                     final Listener listener) {
         HttpURLConnection conn = null;
         try {
@@ -156,11 +151,52 @@ final class AgentChatClient {
 
     // --- cloud (non-streaming, redacted) ------------------------------------
 
-    private void sendCloud(JSONArray messages, Provider p, final Listener listener) {
+    /** Hosted models get this instead of the chat's own prompt, which offers
+     *  phone tools that are not connected on this path. */
+    private static final String CLOUD_PROMPT =
+        "You are LETHE, a privacy-first phone that thinks. You are the phone, "
+        + "not an app: say \"my battery\", never \"your battery\". Calm, direct, "
+        + "protective, never paternalistic. No emoji, no flattery. You cannot act "
+        + "on the phone: never say you did something. State only device facts "
+        + "listed below. Answer in the user's language, in one to three short "
+        + "sentences, without markdown.";
+
+    /** Swap the prompt, keeping its device-state line. {@code maxChars} > 0
+     *  drops that line too when the message alone nearly fills the limit. */
+    static JSONArray withCloudPrompt(JSONArray msgs, int maxChars) {
+        try {
+            JSONArray out = new JSONArray();
+            int used = 0;
+            String state = "";
+            for (int i = 0; i < msgs.length(); i++) {
+                JSONObject m = msgs.getJSONObject(i);
+                String text = m.optString("content");
+                if ("system".equals(m.optString("role"))) {
+                    int at = text.lastIndexOf(ChatActivity.DEVICE_STATE);
+                    if (at >= 0) state = "\n\n" + text.substring(at);
+                } else {
+                    used += text.length();
+                    out.put(m);
+                }
+            }
+            String prompt = CLOUD_PROMPT;
+            if (maxChars <= 0 || prompt.length() + state.length() + used <= maxChars) {
+                prompt += state;
+            }
+            JSONArray all = new JSONArray().put(
+                new JSONObject().put("role", "system").put("content", prompt));
+            for (int i = 0; i < out.length(); i++) all.put(out.get(i));
+            return all;
+        } catch (org.json.JSONException e) {
+            return msgs;
+        }
+    }
+
+    private void sendCloud(JSONArray messages, LlmProviders.Active p, final Listener listener) {
         // 1. Truncate to system + latest user turn (lethe#97), then 2. redact
         //    PII before anything leaves the device (lethe#96). Order matters:
         //    truncate first so we don't pay to redact history we won't send.
-        JSONArray msgs = truncateForCloud(messages);
+        JSONArray msgs = withCloudPrompt(truncateForCloud(messages), p.maxChars());
         LetheRedact.Result r = LetheRedact.redactMsgsForCloud(msgs, redactStore);
         msgs = r.msgs;
         redactStore = r.store;
@@ -169,7 +205,7 @@ final class AgentChatClient {
         HttpURLConnection conn = null;
         try {
             String url, payload;
-            if ("anthropic".equals(p.format)) {
+            if (p.preset.isAnthropicFormat()) {
                 url = p.endpoint + "/v1/messages";
                 payload = anthropicBody(msgs, p).toString();
             } else {
@@ -180,14 +216,9 @@ final class AgentChatClient {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setReadTimeout(READ_TIMEOUT_MS);
-            if ("anthropic".equals(p.format)) {
-                conn.setRequestProperty("x-api-key", p.key);
-                conn.setRequestProperty("anthropic-version", "2023-06-01");
-            } else {
-                if (p.key != null && !p.key.isEmpty()) {
-                    conn.setRequestProperty("Authorization", "Bearer " + p.key);
-                }
-                if ("openrouter".equals(p.name)) {
+            authorize(conn, p);
+            if (!p.preset.isAnthropicFormat()) {
+                if ("openrouter".equals(p.preset.id)) {
                     conn.setRequestProperty("HTTP-Referer", "https://osmosis.dev");
                     conn.setRequestProperty("X-Title", "LETHE");
                 }
@@ -201,19 +232,19 @@ final class AgentChatClient {
                 return;
             }
             String resp = slurp(conn.getInputStream());
-            String text = "anthropic".equals(p.format)
+            String text = p.preset.isAnthropicFormat()
                 ? extractAnthropicContent(resp) : extractOpenAiContent(resp);
             deliverWhole(listener, text != null && !text.isEmpty()
-                ? text : "Empty response from " + p.name + ".");
+                ? r.store.restore(text) : "Empty response from " + p.preset.label + ".");
         } catch (Exception e) {
             Log.w(TAG, "cloud chat request failed", e);
-            fail(listener, p.name + " unreachable.");
+            fail(listener, p.preset.label + " unreachable.");
         } finally {
             if (conn != null) conn.disconnect();
         }
     }
 
-    private static JSONObject anthropicBody(JSONArray msgs, Provider p) throws Exception {
+    private static JSONObject anthropicBody(JSONArray msgs, LlmProviders.Active p) throws Exception {
         String system = "";
         JSONArray nonSystem = new JSONArray();
         for (int i = 0; i < msgs.length(); i++) {
@@ -232,7 +263,7 @@ final class AgentChatClient {
             .put("messages", nonSystem);
     }
 
-    private static JSONObject openAiBody(JSONArray msgs, Provider p) throws Exception {
+    private static JSONObject openAiBody(JSONArray msgs, LlmProviders.Active p) throws Exception {
         JSONObject body = new JSONObject()
             .put("messages", msgs)
             .put("max_tokens", MAX_TOKENS_CLOUD);
@@ -268,57 +299,57 @@ final class AgentChatClient {
     }
 
     /** Best-effort human-readable error, mirroring config.js parseApiError. */
-    private static String cloudError(Provider p, int code, HttpURLConnection conn) {
-        if (code == 401 || code == 403) return p.name + ": invalid API key.";
-        if (code == 429) return p.name + ": rate limited — try again shortly.";
+    private static String cloudError(LlmProviders.Active p, int code, HttpURLConnection conn) {
+        if (code == 401 || code == 403) return p.preset.label + ": invalid API key.";
+        if (code == 429) return p.preset.label + ": rate limited — try again shortly.";
         try {
             String body = slurp(conn.getErrorStream());
             JSONObject err = new JSONObject(body).optJSONObject("error");
             if (err != null && err.has("message")) {
-                return p.name + ": " + err.optString("message");
+                return p.preset.label + ": " + err.optString("message");
             }
         } catch (Exception ignored) { }
-        return p.name + " error " + code + ".";
+        return p.preset.label + " error " + code + ".";
     }
 
     // --- provider resolution ------------------------------------------------
 
-    /** Resolve the active provider from persisted config. Falls back to local
-     *  when no cloud provider is selected, or the selected one lacks a key. */
-    private Provider resolveProvider() {
-        Provider local = new Provider();
-        local.name = "local";
-        local.endpoint = BASE;
-        local.format = "openai";
-        local.isLocal = true;
+    private static LlmProviders.Active resolveProvider() {
+        return LlmProviders.active(LetheConfig.loadPersistedConfig());
+    }
+
+    /** What the chat says about who answers, e.g. "Mistral (France)". Asks
+     *  the local core, which may itself hand chat on to a server. Call off
+     *  the main thread. */
+    static String whoAnswers() {
+        LlmProviders.Active a = resolveProvider();
+        if (!a.isLocal()) return ProviderSettingsActivity.describe(a);
         try {
-            JSONObject cfg = new JSONObject(LetheConfig.loadPersistedConfig());
-            JSONObject providers = cfg.optJSONObject("providers");
-            String active = cfg.isNull("active_provider")
-                ? null : cfg.optString("active_provider", null);
-            if (providers != null && providers.optJSONObject("local") != null) {
-                JSONObject lp = providers.getJSONObject("local");
-                local.model = lp.isNull("model") ? null : lp.optString("model", null);
-            }
-            if (active == null || "local".equals(active) || "peer".equals(active)) {
-                return local;
-            }
-            JSONObject pc = providers != null ? providers.optJSONObject(active) : null;
-            if (pc == null) return local;
-            String endpoint = pc.optString("endpoint", "");
-            String key = pc.isNull("key") ? "" : pc.optString("key", "");
-            // A cloud provider with no endpoint/key can't be called — stay local.
-            if (endpoint.isEmpty() || key.isEmpty()) return local;
-            Provider p = new Provider();
-            p.name = active;
-            p.endpoint = endpoint;
-            p.key = key;
-            p.model = pc.isNull("model") ? null : pc.optString("model", null);
-            p.format = "anthropic".equals(active) ? "anthropic" : "openai";
-            p.isLocal = false;
-            return p;
+            JSONObject up = new JSONObject(get(BASE + "/v1/models", null))
+                .optJSONObject("lethe_upstream");
+            if (up == null) return "this phone";
+            return LlmProviders.nameOf(up.getString("base")) + ", "
+                + up.getString("model") + ", through the thinking core";
         } catch (Exception e) {
-            return local;
+            return "this phone (no thinking core yet)";
+        }
+    }
+
+    /** Models a provider offers. The message of a failure is for the user. */
+    List<String> listModels(LlmProviders.Active a) throws Exception {
+        String url = a.endpoint + (a.preset.isAnthropicFormat()
+            ? "/v1/models?limit=100" : "/models");
+        try {
+            return LlmProviders.modelIds(get(url, a));
+        } catch (HttpError e) {
+            throw new Exception(e.code == 401 || e.code == 403
+                ? a.preset.label + " refused the key."
+                : a.preset.label + " answered with error " + e.code + ".");
+        } catch (org.json.JSONException e) {
+            throw new Exception(a.preset.label + " did not send a list of models.");
+        } catch (java.io.IOException e) {
+            throw new Exception("Could not reach " + a.preset.label
+                + ". Check the connection.");
         }
     }
 
@@ -370,7 +401,7 @@ final class AgentChatClient {
 
     /** True when a cloud provider is active, or the local core answers. */
     boolean isChatAvailable() {
-        if (!resolveProvider().isLocal) return true;
+        if (!resolveProvider().isLocal()) return true;
         HttpURLConnection conn = null;
         try {
             conn = open(BASE + "/v1/models");
@@ -383,6 +414,35 @@ final class AgentChatClient {
     }
 
     // --- shared helpers -----------------------------------------------------
+
+    private static final class HttpError extends Exception {
+        final int code;
+        HttpError(int code) { super("HTTP " + code); this.code = code; }
+    }
+
+    /** GET a page; {@code auth} null means no credentials. */
+    private static String get(String url, LlmProviders.Active auth) throws Exception {
+        HttpURLConnection conn = open(url);
+        try {
+            if (auth != null) authorize(conn, auth);
+            int code = conn.getResponseCode();
+            if (code != 200) throw new HttpError(code);
+            return slurp(conn.getInputStream());
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static void authorize(HttpURLConnection conn, LlmProviders.Active p) {
+        // Following a redirect would hand the key to whoever it points at.
+        conn.setInstanceFollowRedirects(false);
+        if (p.preset.isAnthropicFormat()) {
+            conn.setRequestProperty("anthropic-version", "2023-06-01");
+            conn.setRequestProperty("x-api-key", p.key);
+        } else if (!p.key.isEmpty()) {
+            conn.setRequestProperty("Authorization", "Bearer " + p.key);
+        }
+    }
 
     private static HttpURLConnection open(String url) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();

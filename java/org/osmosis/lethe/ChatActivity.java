@@ -67,6 +67,9 @@ public class ChatActivity extends Activity
         + "configure the system, and manage software. Prefer tools over guessing. "
         + "When a task needs multiple steps, chain tool calls across turns.";
 
+    /** Starts the last line of the system prompt. */
+    static final String DEVICE_STATE = "Current device state:";
+
     private static final int CONV_SOFT_LIMIT = 50;
     private static final int CONV_HARD_LIMIT = 100;
 
@@ -87,6 +90,7 @@ public class ChatActivity extends Activity
     private EditText input;
     private Button send;
     private Button mic;
+    private TextView answers;
     private Row streamingRow;
     private int accent;
 
@@ -102,6 +106,9 @@ public class ChatActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Before anything reads the config: without it the saved provider is
+        // not found and chat silently goes to the local core.
+        LetheConfig.initConfigDir(this);
         setTitle("LETHE");
         accent = parseAccent();
         buildUi();
@@ -136,6 +143,19 @@ public class ChatActivity extends Activity
         stage = new ChatStage(this, voice);
         root.addView(stage.view(), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.1f));
+
+        answers = new TextView(this);
+        answers.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        answers.setTextColor(0xFFAAAAAA);
+        answers.setGravity(Gravity.CENTER);
+        answers.setPadding(dp(12), dp(14), dp(12), dp(14));
+        answers.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new android.content.Intent(
+                    ChatActivity.this, ProviderSettingsActivity.class));
+            }
+        });
+        root.addView(answers);
 
         transcript = new ListView(this);
         transcript.setDivider(null);
@@ -235,15 +255,11 @@ public class ChatActivity extends Activity
 
     // --- conversation flow ----------------------------------------------------
 
-    /** Welcome parity with openChat() in static/launcher.js. When a cloud
-     *  provider is active, note that outgoing messages are PII-redacted
-     *  (lethe#96) before they leave the device. */
     private void greet() {
         if (!rows.isEmpty()) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 final boolean up = client.isChatAvailable();
-                final String provider = activeProvider();
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (up) {
@@ -251,17 +267,24 @@ public class ChatActivity extends Activity
                         } else {
                             addRow(false, "I need a thinking core to talk.");
                         }
-                        if (provider != null && !"local".equals(provider)
-                                && !"peer".equals(provider)) {
-                            addRow(false, "Routing to " + provider
-                                + ". Phone numbers, emails, coordinates and the "
-                                + "like are redacted before anything leaves the "
-                                + "device.");
-                        }
                     }
                 });
             }
         }, "lethe-chat-probe").start();
+    }
+
+    /** Keep "who answers" true to the setting, and to what the core does. */
+    private void refreshAnswers() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String who = AgentChatClient.whoAnswers();
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        answers.setText("Answers from " + who + "  ·  change");
+                    }
+                });
+            }
+        }, "lethe-chat-who").start();
     }
 
     private void onSend() {
@@ -458,7 +481,7 @@ public class ChatActivity extends Activity
             if (d.has("dead_mans_switch"))
                 parts.add("dead_mans_switch: " + (d.optBoolean("dead_mans_switch") ? "ON" : "off"));
             if (!parts.isEmpty()) {
-                prompt.append("\n\nCurrent device state: ");
+                prompt.append("\n\n").append(DEVICE_STATE).append(' ');
                 for (int i = 0; i < parts.size(); i++) {
                     if (i > 0) prompt.append(", ");
                     prompt.append(parts.get(i));
@@ -471,16 +494,6 @@ public class ChatActivity extends Activity
                 .put("role", "system").put("content", prompt.toString());
         } catch (Exception e) {
             return new JSONObject();
-        }
-    }
-
-    private static String activeProvider() {
-        try {
-            JSONObject cfg = new JSONObject(LetheConfig.loadPersistedConfig());
-            // optString turns a JSON null into the string "null".
-            return cfg.isNull("active_provider") ? null : cfg.optString("active_provider");
-        } catch (Exception e) {
-            return null;
         }
     }
 
@@ -507,6 +520,7 @@ public class ChatActivity extends Activity
     @Override
     protected void onResume() {
         super.onResume();
+        refreshAnswers();
         MascotStateController.get(this).setSessionActive(true);
     }
 

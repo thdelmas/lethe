@@ -250,6 +250,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Who answers the chat: provider, model and key. -->
+        <activity
+            android:name="org.osmosis.lethe.ProviderSettingsActivity"
+            android:label="Who answers you"
+            android:theme="@android:style/Theme.DeviceDefault"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="lethe.intent.PROVIDER_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Lockscreen settings — native UI, WebView-free (lethe#191).
              Drives the real enforcement surfaces: DPM keyguard features
              + owner info (Device Owner) and the Settings.Secure

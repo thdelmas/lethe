@@ -188,9 +188,9 @@ public final class LetheConfig {
         + "\"local\":{\"endpoint\":\"http://127.0.0.1:8080\","
         + "\"key\":null,\"model\":null},"
         + "\"anthropic\":{\"endpoint\":\"https://api.anthropic.com\","
-        + "\"key\":null,\"model\":\"claude-sonnet-4-6\"},"
+        + "\"key\":null,\"model\":\"claude-sonnet-5-6\"},"
         + "\"openrouter\":{\"endpoint\":\"https://openrouter.ai/api/v1\","
-        + "\"key\":null,\"model\":\"anthropic/claude-sonnet-4-6\"},"
+        + "\"key\":null,\"model\":\"anthropic/claude-sonnet-5.6\"},"
         + "\"custom\":{\"endpoint\":\"\",\"key\":null,\"model\":null}"
         + "}}";
 

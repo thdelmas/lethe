@@ -55,24 +55,30 @@ legal, or financial advice. Verify anything that matters.
 
 ### What may leave your device
 
-When you configure a **cloud AI provider** (Anthropic, OpenRouter, or a custom endpoint),
-your conversation messages are sent to that provider's servers for processing. This only
-happens when:
+When you choose a **hosted AI provider** in "Who answers you", each message you send in the
+chat goes to that provider's servers. LETHE asks for your consent every time you switch to
+one, and the line above the chat always names who answers.
 
-1. **You explicitly configure** a cloud provider by entering an API key
-2. **You send a message** in the chat interface
-3. **The local model is unavailable** and fallback to cloud is enabled
+What is sent:
 
-LETHE shows a consent notice the first time you configure a cloud provider.
+- The message you just wrote. Earlier messages of the conversation stay on the device.
+- The device state shown to the assistant: battery level, connectivity, Tor, burner mode,
+  dead man's switch and blocked-tracker count.
+
+Before sending, LETHE replaces phone numbers, email addresses, bank account numbers (IBAN),
+coordinates and IP addresses with placeholders, and puts them back in the reply on the
+device. This works on patterns: **names and anything else you write are sent as they are.**
 
 ## Cloud providers
 
 | Provider | What they receive | Their privacy policy |
 |---|---|---|
 | **Local (on-device)** | Nothing leaves the device | N/A |
-| **Anthropic** | Your conversation messages | https://www.anthropic.com/privacy |
-| **OpenRouter** | Your conversation messages (routed to model providers) | https://openrouter.ai/privacy |
-| **Custom endpoint** | Your conversation messages | Depends on your endpoint |
+| **OVHcloud** (France) | As listed above | https://www.ovhcloud.com/en/personal-data-protection/ |
+| **Mistral** (France) | As listed above | https://mistral.ai/terms |
+| **Anthropic** (United States) | As listed above | https://www.anthropic.com/privacy |
+| **OpenRouter** (United States) | As listed above, routed on to model providers | https://openrouter.ai/privacy |
+| **Your own server** | As listed above | Depends on your server |
 
 LETHE does not control how cloud providers handle your data after transmission.
 Review each provider's privacy policy before configuring their service.
@@ -119,7 +125,8 @@ You have full control over your data:
 - **Deletion:** Reboot in burner mode, or factory reset. Data is gone.
 - **Portability:** Your data is local files on an Android device.
 - **Provider choice:** Switch between local and cloud at any time in Settings.
-- **Consent withdrawal:** Remove your API key to stop cloud processing immediately.
+- **Consent withdrawal:** Choose "This phone" in "Who answers you", or remove the API key of
+  a provider that needs one, to stop hosted processing immediately.
 
 ## Device identity
 

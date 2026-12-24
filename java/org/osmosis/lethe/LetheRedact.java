@@ -46,6 +46,16 @@ final class LetheRedact {
             m.put(raw, placeholder);
             return placeholder;
         }
+
+        /** Put the real values back into a reply, on the device only. */
+        String restore(String s) {
+            for (Map<String, String> m : tags.values()) {
+                for (Map.Entry<String, String> e : m.entrySet()) {
+                    s = s.replace(e.getValue(), e.getKey());
+                }
+            }
+            return s;
+        }
     }
 
     /** Result of redacting a message array. */

@@ -59,6 +59,15 @@ impl Upstream {
         })
     }
 
+    /// Model list for the app. Never includes the key.
+    fn describe(&self) -> serde_json::Value {
+        serde_json::json!({
+            "object": "list",
+            "data": [{ "id": self.model, "object": "model", "owned_by": "upstream" }],
+            "lethe_upstream": { "base": self.base, "model": self.model },
+        })
+    }
+
     /// Swap in the upstream model and append [`UPSTREAM_NOTE`].
     fn rewrite(&self, body: &str) -> Result<String, String> {
         let mut v: serde_json::Value =
@@ -161,8 +170,12 @@ fn num_threads() -> usize {
         .unwrap_or(2)
 }
 
-/// GET /v1/models — list available GGUF files
-async fn list_models() -> impl IntoResponse {
+/// GET /v1/models — list available GGUF files. With an upstream set, name it
+/// instead, so the app can say where chat really goes.
+async fn list_models(State(state): State<Arc<LlmState>>) -> impl IntoResponse {
+    if let Some(up) = &state.upstream {
+        return axum::Json(up.describe());
+    }
     let mut models = Vec::new();
     if let Ok(mut dir) = tokio::fs::read_dir(MODELS_DIR).await {
         while let Ok(Some(entry)) = dir.next_entry().await {
@@ -342,6 +355,14 @@ mod tests {
         let total: usize =
             msgs.iter().map(|m| m["content"].as_str().unwrap().chars().count()).sum();
         assert!(total <= 900);
+    }
+
+    #[test]
+    fn describe_names_the_server_but_not_the_key() {
+        let u = Upstream { key: Some("sekret".into()), ..up() };
+        let v = u.describe();
+        assert_eq!(v["lethe_upstream"]["base"], "http://x/v1");
+        assert!(!v.to_string().contains("sekret"));
     }
 
     #[test]
