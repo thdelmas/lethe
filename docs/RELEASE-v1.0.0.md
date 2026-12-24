@@ -20,7 +20,7 @@ v1.0 is R&D. What's actually live in the image:
 
 **Tracker blocking at the system level.** A curated `hosts` file from StevenBlack and AdAway intercepts known ad and tracker domains for every app, no per-app config.
 
-**Hardened DNS.** Quad9 DNS-over-TLS primary, Mullvad fallback declared in the image's properties, and a first-boot applicator (`lethe-apply-settings`) pushes equivalent values into Settings.Global.
+**DNS — corrected after release.** These notes first promised Quad9 DNS-over-TLS. It is declared in the image's properties, but Android does not read them, so v1.0 uses the network's own DNS server: whoever runs the network can see which sites are looked up. From v1.1, all name lookups go through Tor.
 
 **No Google.** Play Services, Play Store, Maps, YouTube, Setup Wizard, GSF — all removed at build time. F-Droid + Aurora Store ship instead.
 

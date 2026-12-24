@@ -14,7 +14,7 @@ v1.0 is R&D — the foundation, not the full product. What's actually live in th
 
 - **Debloat** — Google Play Services, Play Store, GSF, Maps, YouTube, TTS, setup wizard removed at build time.
 - **Tracker blocking** — system-level hosts file from StevenBlack and AdAway baked into the system image.
-- **Hardened DNS defaults** — Quad9 DNS-over-TLS primary, Mullvad fallback declared in build.prop, plus a first-boot applicator that pushes equivalent values into Settings.Global.
+- **DNS** — v1.0 uses the network's own DNS server. Quad9 DNS-over-TLS is declared in build.prop, but Android does not read those properties, so it never took effect. From v1.1, all name lookups go through Tor.
 - **Tor — daemon + transparent proxy** — Tor runs as a system service under its own SELinux domain, listening on `127.0.0.1:9050` (SOCKS), `:9040` (TransPort), `:5400` (DNSPort). An iptables NAT redirect routes every user-app TCP connection through the TransPort and drops non-DNS UDP. Not a toggle — a firewall rule.
 - **PT bridge selection** — `persist.lethe.tor.bridge_pt` picks obfs4 / meek / webtunnel / snowflake / none at boot.
 - **MAC rotation** — `lethe-mac-rotate` randomizes the WLAN MAC per connection when enabled.

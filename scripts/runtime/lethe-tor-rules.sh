@@ -25,6 +25,22 @@ if ! ip6tables -w -I OUTPUT -m owner --uid-owner "$APPS" -j DROP; then
 fi
 v6 -I OUTPUT -m owner --uid-owner "$APPS" -j REJECT
 
+# Name lookups, from anyone. Android resolves names for apps in netd, as root,
+# so rules on app uids never see them. Nothing may leave for a DNS server
+# (53, DNS-over-TLS on 853, DNS-over-HTTP/3 on UDP 443); phase 2 points the
+# IPv4 ones at Tor instead, before these rules see them.
+# Tor relays on 53 or 853 become unreachable, Tor picks others.
+for rule in "udp --dport 53" "tcp --dport 53" "tcp --dport 853" \
+    "udp --dport 853" "udp --dport 443"; do
+    # $rule is several words on purpose.
+    # shellcheck disable=SC2086
+    v4 -I OUTPUT -p $rule -j DROP
+    # shellcheck disable=SC2086
+    v6 -I OUTPUT -p $rule -j DROP
+    # shellcheck disable=SC2086
+    v6 -I OUTPUT -p $rule -j REJECT
+done
+
 # Phase 1: Block all user app traffic immediately (no leak window)
 v4 -I OUTPUT -m owner --uid-owner "$APPS" -j DROP
 log -t lethe-tor "User app traffic blocked (pre-Tor)"
@@ -34,11 +50,13 @@ sleep 10
 
 # Phase 2: redirect to Tor. The block above is lifted last.
 
-# DNS → Tor DNS port
-v4 -t nat -A OUTPUT -m owner --uid-owner "$APPS" -p udp --dport 53 \
-    -j REDIRECT --to-ports 5400
-v4 -t nat -A OUTPUT -m owner --uid-owner "$APPS" -p tcp --dport 53 \
-    -j REDIRECT --to-ports 5400
+# DNS → Tor DNS port, whoever asks
+v4 -t nat -A OUTPUT -p udp --dport 53 -j REDIRECT --to-ports 5400
+v4 -t nat -A OUTPUT -p tcp --dport 53 -j REDIRECT --to-ports 5400
+
+# DNS-over-TLS → through Tor to the server it was meant for, so a private DNS
+# server chosen in Settings keeps working
+v4 -t nat -A OUTPUT -p tcp --dport 853 -j REDIRECT --to-ports 9040
 
 # All TCP → Tor TransPort
 v4 -t nat -A OUTPUT -m owner --uid-owner "$APPS" -p tcp \

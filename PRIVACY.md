@@ -98,13 +98,12 @@ Review each provider's privacy policy before configuring their service.
   toggle), for every Android user on the device
 - Other app traffic is blocked: UDP, because Tor is TCP-only, and IPv6
 - System traffic, such as time sync and update checks, goes out directly, not through Tor
-- **DNS: do not count on Tor.** Queries an app sends itself go to Tor, but most apps ask Android
-  to look names up, and Android may send those lookups directly. Your network or DNS provider
-  could then see which sites you look up
+- Name lookups (DNS) go through Tor, both those apps make and those Android makes for them. No
+  lookup works until Tor has connected. In v1.0 they went to the network's own DNS server
 - Tor circuits are separated by destination, not by app, so two apps contacting the same server
   may share one
-- The rules load once Android has finished starting. An app that runs before that may connect
-  directly
+- The rules load once Android has finished starting. An app that runs, or a name looked up,
+  before that may go out directly
 
 ## Messaging
 

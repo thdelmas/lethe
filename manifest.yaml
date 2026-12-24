@@ -170,10 +170,7 @@ features:
   network_hardening:
     description: "Lock down network access by default"
     dns:
-      # Privacy-respecting DNS-over-TLS providers
-      primary: "dns.quad9.net"          # Quad9 — threat blocking, no logging
-      fallback: "dns.mullvad.net"       # Mullvad — no logging, EDNS disabled
-      mode: "strict"                    # Reject cleartext DNS
+      via: "tor"                        # Every lookup, Android's own included (lethe-tor-rules.sh)
     firewall:
       default_policy: "deny"            # Apps must be granted network access
       allow_system:
@@ -520,7 +517,7 @@ features:
       # The firewall guarantees no user app traffic bypasses Tor.
       # NAT redirect catches TCP, iptables DROP catches UDP.
       # Tor daemon itself (UID 9050) has direct network access.
-      # System UIDs get direct access for NTP, DHCP, DNS-over-TLS only.
+      # System UIDs go direct, except for name lookups, which use Tor.
       firewall_enforced: true
       vpn_mode: false                   # Not a VPN — transparent proxy via iptables NAT
     pre_installed_apps:

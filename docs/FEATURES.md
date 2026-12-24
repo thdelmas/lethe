@@ -14,7 +14,7 @@ Works on 300+ devices via LineageOS device trees.
 Removes Google Play Services, GSF, Maps, YouTube, Play Store, setup wizard, and related telemetry. Replaces Trebuchet with the Void launcher.
 
 ### Network hardening
-- **DNS-over-TLS** — Quad9 primary, Mullvad fallback, strict mode (no cleartext).
+- **DNS** — every name lookup goes through Tor, Android's own included. No lookups work until Tor has connected.
 - **Firewall** — default-deny, per-app grants, VPN lockdown kills network on drop.
 - **NTP** — `time.cloudflare.com` (no Google NTP).
 - **Captive portal** — GrapheneOS endpoint, not Google.
@@ -39,7 +39,7 @@ See [security/SECURITY-ROADMAP.md](security/SECURITY-ROADMAP.md) for P0–P3 har
 
 ### Tor (transparent proxy, on by default)
 User-app TCP is routed through Tor, for every Android user on the device. Other UDP and all app IPv6 are blocked to prevent leaks.
-- Per-app circuit isolation + stream isolation
+- Circuits separated by destination, not by app
 - obfs4 bridges for censored networks
 - Orbot pre-installed as optional UI (Tor runs as system service regardless)
 

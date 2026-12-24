@@ -1,8 +1,8 @@
 # LETHE v1.0.0 — Privacy-first Android overlay on LineageOS
 
-**A LineageOS overlay with full Google debloat, system-level tracker blocking, hardened DNS, and Tor transparent-proxy enforcement.**
+**A LineageOS overlay with full Google debloat, system-level tracker blocking, and Tor transparent-proxy enforcement.**
 
-LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&D — testers wanted, not users yet. What lands today: build-time hardening (debloat, tracker blocking, hardened DNS, theme), Tor with iptables transparent-proxy enforcement, MAC rotation, PT bridge selection, Settings.Global runtime applicator. The headline burner-mode wipe ships in v1.1 once the architectural rework around the `system_data_file` neverallow is done. The in-OS AI guardian, Dead Man's Switch, and Void launcher are also v1.1.
+LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&D — testers wanted, not users yet. What lands today: build-time hardening (debloat, tracker blocking, theme), Tor with iptables transparent-proxy enforcement, MAC rotation, PT bridge selection, Settings.Global runtime applicator. The headline burner-mode wipe ships in v1.1 once the architectural rework around the `system_data_file` neverallow is done. The in-OS AI guardian, Dead Man's Switch, and Void launcher are also v1.1.
 
 ---
 
@@ -12,7 +12,7 @@ LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&
 |---------|-----------|------------|
 | Trackers | Not blocked | System hosts file blocks ad/tracker domains |
 | Google services | Optional | Removed at build time |
-| DNS | Google/ISP | Quad9 DNS-over-TLS, Mullvad fallback — build.prop + Settings.Global |
+| DNS | Google/ISP | v1.0: the network's DNS server. **v1.1**: all lookups through Tor |
 | Tor daemon | — | Bundled, listens on `127.0.0.1:9050` (SOCKS), `:9040`, `:5400` |
 | Tor enforcement | — | iptables NAT routes user-app TCP through Tor, UDP dropped |
 | PT bridges | — | obfs4 / meek / webtunnel / snowflake via `persist.lethe.tor.bridge_pt` |
@@ -128,7 +128,7 @@ When v1.1 ships, the agent's API key will live in /persist (survives the burner-
 ## What's included in v1.0
 
 - **Tracker blocking** — system-level hosts file (StevenBlack + AdAway) intercepting ad/tracker domains for every app.
-- **Hardened DNS** — Quad9 DNS-over-TLS primary, Mullvad fallback in build.prop, plus `lethe-apply-settings` pushes equivalent keys into Settings.Global at first boot.
+- **DNS** — v1.0 uses the network's own DNS server; the Quad9 settings in build.prop have no effect. All lookups go through Tor from v1.1.
 - **Full Google debloat** — Play Services, Play Store, GSF, Maps, YouTube, Setup Wizard removed at build time. F-Droid + Aurora Store ship instead.
 - **Tor — daemon + transparent proxy** — bundled, running under enforcing SELinux in its own `tor` domain. Listens on `127.0.0.1:9050` (SOCKS), `:9040` (TransPort), `:5400` (DNSPort). iptables NAT redirects user-app TCP (UIDs 10000–99999) into the TransPort and drops non-DNS UDP.
 - **PT bridge selection** — `persist.lethe.tor.bridge_pt` (one of `none|obfs4|meek|webtunnel|snowflake`) chooses the pluggable transport. One setprop + reboot to switch.
@@ -201,7 +201,7 @@ A: Partially. `lethe-burner-wipe` launches and clears app-writable paths under `
 A: v1.1. v1.0 is the foundation it'll run on (system service slot, agent settings UI, EU AI Act consent flow). When v1.1 ships, it'll route to a cloud LLM via your API key, with on-device models for capable hardware.
 
 **Q: Why not just use GrapheneOS?**
-A: Different goals. GrapheneOS is deeper security on Pixels only. LETHE is operational security (burner mode, identity rotation, hardened DNS, tracker blocking) on 26 device codenames across 8 brands.
+A: Different goals. GrapheneOS is deeper security on Pixels only. LETHE is operational security (burner mode, identity rotation, tracker blocking) on 26 device codenames across 8 brands.
 
 **Q: My old phone from 2012 — will it work?**
 A: If it runs LineageOS, probably yes. The Galaxy Note II (2012) is a tested device.
