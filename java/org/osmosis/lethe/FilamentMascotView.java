@@ -390,14 +390,22 @@ public class FilamentMascotView extends SurfaceView
             }
         }
 
+        // Bone updates queue commands that only a rendered frame flushes.
+        // Covered by another activity there is no surface, so animating on
+        // overran Filament's command buffer after ~15 s and segfaulted.
+        boolean ready = uiHelper != null && uiHelper.isReadyToRender()
+            && swapChain != null;
+        if (!ready) {
+            if (engine != null) engine.flush();   // drain load + tint work
+            return;
+        }
+
         if (animator != null && animator.getAnimationCount() > 0) {
             advanceAnimation(frameTimeNanos);
             maybeFidget();
         }
 
-        boolean ready = uiHelper != null && uiHelper.isReadyToRender()
-            && swapChain != null;
-        if (ready && renderer.beginFrame(swapChain, frameTimeNanos)) {
+        if (renderer.beginFrame(swapChain, frameTimeNanos)) {
             renderer.render(view);
             renderer.endFrame();
         }

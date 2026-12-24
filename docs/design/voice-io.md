@@ -181,15 +181,14 @@ so replies currently 502. Neither blocks the voice transport.
   glyphs on a lower row.
 - **A long reply pushed the ▶ off-screen** — the bubble `TextView` ate
   the full row width. Bubbles are now capped at 76 % of screen width.
-- **`live3d=true` + opening `ChatActivity` over the launcher →
+- **`live3d=true` + opening `ChatActivity` over the launcher used to
   SIGSEGV in `libfilament-jni.so`** within ~15 s, killing the whole
-  (persistent) app and taking the chat with it. Reproduced 3×, all on
-  the same single-frame `base.apk!libfilament-jni.so (offset
-  0x1550000)`. Pre-existing and unrelated to voice — but it makes the
-  chat surface unusable at the documented default device state.
-  Workaround while it stands: `persist.lethe.mascot.live3d=false`
-  (sprite path), under which the whole voice pass ran clean. Needs its
-  own investigation.
+  (persistent) app. Cause: the covered `FilamentMascotView` kept updating
+  bones with no surface to render to; those commands are only flushed by a
+  rendered frame, so they ran off the end of Filament's command buffer
+  (the tombstone's fault address is the `filament::CircularBuffer` guard
+  page). Fixed by not animating off-screen and flushing instead. Verified
+  on bramble: 45 s in the chat, same pid, no tombstone.
 
 ## Open questions
 
