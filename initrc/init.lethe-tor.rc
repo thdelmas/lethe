@@ -43,6 +43,10 @@ service lethe_tor_rdms /system/bin/lethe-tor-remote-dms.sh
     oneshot
 
 on post-fs-data
+    # Apps and name lookups stay blocked until lethe_tor_rules points them at
+    # Tor. `exec` makes init wait, and zygote only starts after this stage, so
+    # no app runs before the block is in.
+    exec - root root inet net_admin -- /system/bin/lethe-tor-rules.sh block
     mkdir /data/lethe 0700 root root
     mkdir /data/lethe/tor 0700 root root
     # Re-assert root ownership of DataDirectory each boot. mkdir above is

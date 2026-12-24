@@ -104,8 +104,8 @@ Review each provider's privacy policy before configuring their service.
   lookup works until Tor has connected. In v1.0 they went to the network's own DNS server
 - Tor circuits are separated by destination, not by app, so two apps contacting the same server
   may share one
-- The rules load once Android has finished starting. An app that runs, or a name looked up,
-  before that may go out directly
+- While the phone starts, app traffic and name lookups are blocked, before the first app can run
+  and until the Tor rules are in place
 
 ## Messaging
 
