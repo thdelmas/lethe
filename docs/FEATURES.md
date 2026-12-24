@@ -38,7 +38,7 @@ See [security/SECURITY-ROADMAP.md](security/SECURITY-ROADMAP.md) for P0–P3 har
 ## Anonymity & Network
 
 ### Tor (transparent proxy, on by default)
-All user-app TCP and DNS routed through Tor. UDP dropped to prevent leaks.
+User-app TCP is routed through Tor, for every Android user on the device. Other UDP and all app IPv6 are blocked to prevent leaks.
 - Per-app circuit isolation + stream isolation
 - obfs4 bridges for censored networks
 - Orbot pre-installed as optional UI (Tor runs as system service regardless)

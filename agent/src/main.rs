@@ -6,7 +6,7 @@
 //!   files, packages, network), device state, LLM proxy, audio
 //!   transcription, SSE agent state stream. Only LETHE's own app, the
 //!   system and root are answered (see `caller`): this runs as root, and
-//!   other apps and web pages can reach the port when Tor is off.
+//!   the Tor firewall is not a reliable barrier to other apps.
 //!
 //! * **127.0.0.1:8081 (remote_dms)** — narrow surface for #103: only
 //!   `/v1/remote_dms/{cmd,heartbeat,pubkey}`. Tor's hidden service

@@ -2,8 +2,8 @@
 //!
 //! The agent runs as root and offers a shell, so being on the loopback
 //! address is not enough: installed apps and web pages can reach 127.0.0.1
-//! too. (While Tor is on, its redirect happens to cut most of them off; with
-//! Tor off nothing does.) A caller is let in only when
+//! too. (The Tor redirect happens to cut most of them off, but only once its
+//! rules are loaded.) A caller is let in only when
 //!
 //! * its end of the connection belongs to root, the system (LETHE's own app
 //!   runs as `android.uid.system`) or the user running this agent, and
