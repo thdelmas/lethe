@@ -63,7 +63,10 @@ public class BootReceiver extends BroadcastReceiver {
 
         // Start lock-screen mascot if enabled
         if (KeyguardMascotService.isEnabled()) {
-            NotificationChannelCompat.startServiceCompat(context,
+            // Not a foreground service: starting it as one kills the whole
+            // app 10 s later, panic monitor included. LETHE is a persistent
+            // system app, so a plain start is allowed here.
+            context.startService(
                 new Intent(context, KeyguardMascotService.class));
             Log.i(TAG, "Keyguard mascot service started");
         }
