@@ -78,6 +78,9 @@ public class ChatActivity extends Activity
 
     private final AgentChatClient client = new AgentChatClient();
     private final VoiceIo voice = new VoiceIo();
+    private ChatStage stage;
+    /** A spoken question gets a spoken answer; a typed one stays silent. */
+    private boolean speakReply;
     private final List<Row> rows = new ArrayList<>();
     private ArrayAdapter<Row> adapter;
     private ListView transcript;
@@ -129,6 +132,10 @@ public class ChatActivity extends Activity
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFF080808);
+
+        stage = new ChatStage(this, voice);
+        root.addView(stage.view(), new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.1f));
 
         transcript = new ListView(this);
         transcript.setDivider(null);
@@ -219,11 +226,8 @@ public class ChatActivity extends Activity
         glyph.setPadding(pad, pad, pad, pad);
         glyph.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (voice.isSpeaking()) {
-                    voice.stopSpeaking();
-                } else {
-                    voice.speak(row.text, null);
-                }
+                if (stage.isSpeaking()) stage.stopSpeaking();
+                else stage.speak(row.text);
             }
         });
         return glyph;
@@ -264,6 +268,7 @@ public class ChatActivity extends Activity
         String text = input.getText().toString().trim();
         if (text.isEmpty()) return;
         input.setText("");
+        speakReply = false;
         sendText(text);
     }
 
@@ -279,8 +284,9 @@ public class ChatActivity extends Activity
                     return true;
                 }
                 if (voice.isRecording()) return true;
-                voice.stopSpeaking();
+                stage.stopSpeaking();
                 voice.startRecording(this);
+                stage.refresh();
                 mic.setText("●");
                 input.setHint("Listening…");
                 return true;
@@ -288,6 +294,7 @@ public class ChatActivity extends Activity
             case android.view.MotionEvent.ACTION_CANCEL:
                 if (voice.isRecording()) {
                     voice.stopRecording();
+                    stage.setTranscribing(true);
                     mic.setEnabled(false);
                     input.setHint("Transcribing…");
                 }
@@ -301,6 +308,7 @@ public class ChatActivity extends Activity
         mic.setText("Rec");
         mic.setEnabled(true);
         input.setHint("What do you need?");
+        stage.setTranscribing(false);
     }
 
     @Override
@@ -308,6 +316,7 @@ public class ChatActivity extends Activity
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 resetMic();
+                speakReply = true;
                 sendText(text);
             }
         });
@@ -345,6 +354,7 @@ public class ChatActivity extends Activity
 
         addRow(true, text);
         streamingRow = addRow(false, "…");
+        stage.setReplying(true);
         send.setEnabled(false);
 
         new Thread(new Runnable() {
@@ -384,6 +394,10 @@ public class ChatActivity extends Activity
         streamingRow = null;
         adapter.notifyDataSetChanged();  // settled bubble gains its ▶
         send.setEnabled(true);
+        stage.setReplying(false);
+        if (speakReply && !voice.isRecording() && !fullText.trim().isEmpty()) {
+            stage.speak(fullText);
+        }
         try {
             sHistory.add(new JSONObject()
                 .put("role", "assistant").put("content", fullText));
@@ -398,6 +412,13 @@ public class ChatActivity extends Activity
         }
         streamingRow = null;
         send.setEnabled(true);
+        stage.setReplying(false);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        stage.stopSpeaking();
     }
 
     /** Transient status from the client — e.g. "redacted 3" before a cloud

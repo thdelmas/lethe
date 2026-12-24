@@ -93,11 +93,29 @@ async fn transcribe(mut multipart: Multipart) -> Json<serde_json::Value> {
     let _ = tokio::fs::remove_file(&wav_path).await;
 
     match text {
-        Some(t) => Json(serde_json::json!({ "text": t.trim() })),
+        Some(t) => Json(serde_json::json!({ "text": spoken_words(&t) })),
         None => Json(serde_json::json!({
             "error": "No STT engine available (need sherpa-onnx or whisper.cpp)"
         })),
     }
+}
+
+/// Drops the engine's notes about sound that is not speech, such as
+/// `[BLANK_AUDIO]` or `(wind blowing)`. Silence comes back empty.
+fn spoken_words(raw: &str) -> String {
+    let mut out = String::new();
+    let mut rest = raw;
+    while let Some(start) = rest.find(['[', '(']) {
+        let close = if rest[start..].starts_with('[') { ']' } else { ')' };
+        let Some(len) = rest[start..].find(close) else {
+            break;
+        };
+        out.push_str(&rest[..start]);
+        out.push(' ');
+        rest = &rest[start + len + 1..];
+    }
+    out.push_str(rest);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 async fn try_sherpa(wav_path: &str) -> Option<String> {
@@ -226,4 +244,22 @@ pub fn router() -> Router {
     Router::new()
         .route("/v1/audio/transcriptions", post(transcribe))
         .route("/v1/audio/speech", post(speak))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::spoken_words;
+
+    #[test]
+    fn silence_is_empty() {
+        assert_eq!(spoken_words(" [BLANK_AUDIO]\n"), "");
+        assert_eq!(spoken_words("(wind blowing) [ Silence ]"), "");
+    }
+
+    #[test]
+    fn speech_survives() {
+        assert_eq!(spoken_words(" What is\n my battery? "), "What is my battery?");
+        assert_eq!(spoken_words("[MUSIC] Hello (coughs) there"), "Hello there");
+        assert_eq!(spoken_words("open [bracket"), "open [bracket");
+    }
 }

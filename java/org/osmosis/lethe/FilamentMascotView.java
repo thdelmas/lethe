@@ -103,6 +103,7 @@ public class FilamentMascotView extends SurfaceView
     private FilamentAsset asset;
     private Animator animator;
     private boolean loadingResources;
+    private float distanceScale = 1f;
 
     private String state = MascotView.STATE_IDLE;
     private String vital = MascotStateController.VITAL_NOMINAL;
@@ -125,6 +126,11 @@ public class FilamentMascotView extends SurfaceView
         setZOrderOnTop(true);
         getHolder().setFormat(PixelFormat.TRANSLUCENT);
     }
+
+    /** Camera distance for hosts framed unlike the launcher. Relative to
+     *  the 3.2 default, so the live-tuning prop still applies. Call before
+     *  the view is attached. */
+    void setDefaultDistance(float dist) { distanceScale = dist / 3.2f; }
 
     /** Gate prop on AND a GLB reachable in either source. */
     static boolean available(Context context) {
@@ -198,7 +204,7 @@ public class FilamentMascotView extends SurfaceView
         renderer.setClearOptions(co);
 
         camera.setExposure(16.0f, 1.0f / 125.0f, 100.0f);
-        double dist = propF("persist.lethe.mascot.dist", 3.2f);
+        double dist = propF("persist.lethe.mascot.dist", 3.2f) * distanceScale;
         camera.lookAt(0.0, 0.0, dist, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
 
         lightEntity = EntityManager.get().create();

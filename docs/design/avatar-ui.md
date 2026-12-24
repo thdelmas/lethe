@@ -77,11 +77,9 @@ signature, no SystemUI patch). Gate:
 - **Tap or fling-up on the avatar starts the unlock flow** — the bouncer
   appears, or the device unlocks straight through when unsecured or
   trusted. The avatar hides first so it never covers the PIN pad.
-- Touches *outside* the avatar keep the older behaviour: hide, then
-  return after a quiet period (`persist.lethe.mascot.kg.reshow`). Greet,
-  then get out of the way.
-- Cancelling the bouncer returns to the keyguard and the avatar comes
-  back.
+- Touches *outside* the avatar hide it. Greet, then get out of the way.
+- Once hidden it stays hidden until the next screen-on, even if the
+  bouncer is cancelled, so it can never land on top of the PIN pad.
 
 The unlock call must go through
 `IWindowManager.dismissKeyguard()` — see the dead ends section.

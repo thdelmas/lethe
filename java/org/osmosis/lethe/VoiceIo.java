@@ -46,6 +46,9 @@ final class VoiceIo {
 
     private volatile boolean recording;
     private volatile AudioTrack playing;
+    /** Bumped by every speak/stop, so audio still being fetched for an
+     *  older call never starts over a newer one or over an open mic. */
+    private volatile int speakSeq;
 
     // --- capture → transcript -------------------------------------------------
 
@@ -91,7 +94,7 @@ final class VoiceIo {
         rec.stop();
         rec.release();
         if (pcm.size() < SAMPLE_RATE / 2) {  // under ~0.25s of audio
-            listener.onVoiceError("Heard nothing.");
+            listener.onVoiceError("I heard nothing. Hold Rec while you speak.");
             return;
         }
         transcribe(wavFromPcm(pcm.toByteArray()), listener);
@@ -151,7 +154,7 @@ final class VoiceIo {
             String text = resp.optString("text", "").trim();
             if (text.isEmpty()) {
                 listener.onVoiceError(
-                    resp.optString("error", "Could not transcribe."));
+                    resp.optString("error", "I heard nothing. Hold Rec while you speak."));
                 return;
             }
             listener.onTranscript(text);
@@ -166,14 +169,17 @@ final class VoiceIo {
     // --- text → speaker -------------------------------------------------------
 
     /** Speaks text through the core's TTS endpoint on a worker thread.
-     *  A second call stops the current playback first. onDone runs on
-     *  the worker when playback ends or fails (UI re-arms there). */
-    void speak(final String text, final Runnable onDone) {
+     *  A second call stops the current playback first. Both callbacks run
+     *  on the worker: onStart when sound starts (never if it fails),
+     *  onDone when playback ends or fails (UI re-arms there). */
+    void speak(final String text, final Runnable onStart, final Runnable onDone) {
         stopSpeaking();
+        final int seq = speakSeq;
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    playWav(fetchTts(text));
+                    byte[] wav = fetchTts(text);
+                    if (seq == speakSeq) playWav(wav, onStart);
                 } catch (Exception e) {
                     Log.w(TAG, "tts failed", e);
                 } finally {
@@ -184,6 +190,7 @@ final class VoiceIo {
     }
 
     void stopSpeaking() {
+        speakSeq++;
         AudioTrack t = playing;
         playing = null;
         if (t != null) {
@@ -220,7 +227,7 @@ final class VoiceIo {
 
     /** Minimal RIFF parse: sample rate from the fmt chunk, PCM from the
      *  data chunk. Piper writes canonical mono 16-bit WAVs. */
-    private void playWav(byte[] wav) {
+    private void playWav(byte[] wav, Runnable onStart) {
         if (wav.length < 44) return;
         ByteBuffer bb = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN);
         int sampleRate = bb.getInt(24);
@@ -254,6 +261,7 @@ final class VoiceIo {
         track.write(wav, dataOff, dataLen);
         playing = track;
         track.play();
+        if (onStart != null) onStart.run();
         /* MODE_STATIC has no end callback worth the wire — poll the head
          * position until the clip runs out or stopSpeaking() clears us. */
         int frames = dataLen / 2;

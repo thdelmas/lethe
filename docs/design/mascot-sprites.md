@@ -242,7 +242,8 @@ loop). Bottom-center, under the notification stack.
   width because WM edge-pins oversized windows instead of centering) and
   `persist.lethe.mascot.kg.margin` (default 40).
 - **Tap/fling-up on the guardian starts the unlock flow** (07-08). The
-  box is touchable; touches OUTSIDE it still hide-then-re-show. Eating
+  box is touchable; touches OUTSIDE it hide it until the next
+  screen-on. Eating
   the swipe-to-unlock zone costs nothing now that both gestures lead to
   the same bouncer.
   - Goes through `IWindowManager.dismissKeyguard(cb, msg)`
@@ -259,7 +260,8 @@ loop). Bottom-center, under the notification stack.
     needs **no** entry in `privapp-permissions-*.xml` — nothing to
     boot-abort on.
   - The mascot hides before the request so it never covers the PIN pad;
-    the `kg.reshow` quiet period covers the cancel path.
+    it stays away until the next screen-on. An app cannot tell when the
+    bouncer is up, so a timed return lands on top of the PIN pad.
 - Lifecycle: shows on SCREEN_ON while `isKeyguardLocked()`, hides (and
   frees the ~60MB strip) on SCREEN_OFF / USER_PRESENT. A **fresh view is
   created per show** — SpriteMascotView keeps `stripName` across detach,
