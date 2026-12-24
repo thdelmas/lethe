@@ -4,8 +4,9 @@
 //!
 //! * **127.0.0.1:8080 (main)** — system tool endpoints (shell, sysinfo,
 //!   files, packages, network), device state, LLM proxy, audio
-//!   transcription, SSE agent state stream. WebView clients and local
-//!   tooling talk to this port.
+//!   transcription, SSE agent state stream. Only LETHE's own app, the
+//!   system and root are answered (see `caller`): this runs as root, and
+//!   other apps and web pages can reach the port when Tor is off.
 //!
 //! * **127.0.0.1:8081 (remote_dms)** — narrow surface for #103: only
 //!   `/v1/remote_dms/{cmd,heartbeat,pubkey}`. Tor's hidden service
@@ -14,6 +15,7 @@
 //!   state etc. must not be exposed to a remote peer). Only spawns
 //!   when the pair file is present.
 
+mod caller;
 mod organs;
 mod routes;
 
@@ -24,13 +26,12 @@ use routes::router::RouterState;
 use routes::state::AgentState;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tower_http::cors::{Any, CorsLayer};
 
 #[tokio::main]
 async fn main() {
     // Dev machine standing in for the phone's brain over `adb reverse`
-    // (docs/design/voice-io.md). Chat, speech and read-only device state, no CORS: the
-    // full app lets any web page call shell and files on this host.
+    // (docs/design/voice-io.md). Chat, speech and read-only device state:
+    // shell and files would act on this computer.
     if std::env::var("LETHE_HOST_BRAIN").is_ok_and(|v| v == "1") {
         eprintln!("lethe-agent: host-brain mode, chat, speech and device-state routes only");
         let app = Router::new()
@@ -39,11 +40,6 @@ async fn main() {
             .merge(routes::llm::router().with_state(Arc::new(LlmState::new())));
         return serve(app).await;
     }
-
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any);
 
     let llm = Arc::new(LlmState::new());
     let agent = Arc::new(AgentState::new());
@@ -59,8 +55,7 @@ async fn main() {
     // drop the JSON when ready; first-boot wizard pairing is phase 3.
     if let Some(state) = RemoteDmsState::load(default_pair_path()) {
         let dms_app = routes::remote_dms::router()
-            .with_state(state)
-            .layer(cors.clone());
+            .with_state(state);
         let dms_addr = SocketAddr::from(([127, 0, 0, 1], 8081));
         eprintln!("lethe-agent: remote_dms listening on {dms_addr}");
         tokio::spawn(async move {
@@ -96,13 +91,15 @@ async fn main() {
         // Task-based router (resolves task → ordered provider candidates)
         .merge(routes::router::router().with_state(router_state))
         // Stateful routes (SSE needs broadcast channel)
-        .merge(routes::state::router().with_state(agent))
-        .layer(cors);
+        .merge(routes::state::router().with_state(agent));
 
     serve(app).await;
 }
 
 async fn serve(app: Router) {
+    let app = app
+        .layer(axum::middleware::from_fn(caller::guard))
+        .into_make_service_with_connect_info::<caller::Caller>();
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
     eprintln!("lethe-agent listening on {addr}");
 

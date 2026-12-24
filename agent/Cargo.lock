@@ -672,7 +672,6 @@ dependencies = [
  "serde_yaml",
  "tokio",
  "tokio-stream",
- "tower-http",
 ]
 
 [[package]]

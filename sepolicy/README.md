@@ -65,6 +65,13 @@ Target depends on the source tree:
 2. Use `seclabel u:r:lethe:s0` in the init.rc service definition
 3. If the binary needs permissions not in `lethe.te`, add allow rules here
 
+## Agent caller check
+
+The agent looks up who is calling it in `/proc/net/tcp` and `/proc/net/tcp6`
+(`agent/src/caller.rs`) and refuses everyone when it cannot read them. On
+releases with the `proc_net_tcp_udp` type, the agent's domain needs read access
+to it. cm-14.1 has no such type; `proc_net` covers it there.
+
 ## Trust boundary
 
 One domain covers all LETHE services. This is a simplification — all LETHE
