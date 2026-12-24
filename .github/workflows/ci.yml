@@ -17,7 +17,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install 'ruff>=0.15,<1' pyyaml
+        run: pip install 'ruff>=0.15,<0.16' pyyaml
 
       - name: Install shellcheck
         run: sudo apt-get install -y shellcheck
