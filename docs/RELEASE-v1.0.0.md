@@ -10,45 +10,43 @@ OSmosis was built to free hardware from proprietary software. LETHE is where we'
 
 ## What ships in v1.0
 
-v1.0 is R&D. What's actually live in the image:
+> **Corrected on 24 December 2026.** These notes first said that Tor, encrypted DNS and the sensor defaults were active and that the release was validated end to end. The published build does not do that. Do not rely on v1.0 to protect you from someone who holds your phone or watches your network.
 
-**Tor — daemon + transparent proxy enforcement.** A bundled Tor daemon runs as a system service in its own SELinux domain (validated under enforcing on cm-14.1 t0lte). It listens on `127.0.0.1:9050` (SOCKS), `:9040` (TransPort), `:5400` (DNSPort). An iptables NAT redirect routes every user-app TCP connection (UIDs 10000–99999) into the TransPort. Non-DNS UDP is dropped to prevent leaks. Not a toggle you flip — a firewall rule that lands at boot.
+v1.0 is R&D. Working in the published build (Galaxy Note II, t0lte):
 
-**PT bridge selection.** `persist.lethe.tor.bridge_pt` picks the pluggable transport at boot — obfs4 / meek / webtunnel / snowflake / none. The selector script writes `torrc.bridges` before Tor reads it, so changing the PT is one `setprop` + reboot away.
+- **Google-free** — no Google Play Services, Play Store, Maps, YouTube or other Google apps in the image.
+- **Tracker blocking** — a short built-in hosts list of common ad and tracker domains, blocked for every app. It is not the full StevenBlack or AdAway list.
+- **LETHE theme** — teal-on-black, custom boot animation, dark wallpaper.
 
-**MAC rotation.** `lethe-mac-rotate` randomizes the WLAN MAC per connection when enabled via `persist.lethe.mac_rand`.
+In the image or announced, but **not working in v1.0**:
 
-**Tracker blocking at the system level.** A curated `hosts` file from StevenBlack and AdAway intercepts known ad and tracker domains for every app, no per-app config.
-
-**DNS — corrected after release.** These notes first promised Quad9 DNS-over-TLS. It is declared in the image's properties, but Android does not read them, so v1.0 uses the network's own DNS server: whoever runs the network can see which sites are looked up. From v1.1, all name lookups go through Tor.
-
-**No Google.** Play Services, Play Store, Maps, YouTube, Setup Wizard, GSF — all removed at build time. F-Droid + Aurora Store ship instead.
-
-**Privacy sensor defaults.** Background location, body sensors, and nearby-devices access denied by default for all apps.
-
-**LETHE theme.** Teal-on-black aesthetic, custom boot animation, dark wallpaper.
-
-**Validated** end-to-end on Galaxy Note II (t0lte) under enforcing SELinux. Other codenames in the manifest use the same overlay pipeline and are expected to work, but have not been individually verified for v1.0.
+- **Reboot wipe** — it does not run. Nothing is erased when you restart. Treat all your data as still on the phone.
+- **Tor** — the daemon and firewall rules are in the image, but Tor does not start, and traffic goes out directly.
+- **Tor bridges** — not in the v1.0 build.
+- **DNS** — lookups go to the network's own DNS server. Quad9 DNS-over-TLS is declared, but Android does not read those properties.
+- **Sensor defaults** — denying background location, body sensors and nearby devices is declared, but nothing applies it.
+- **MAC rotation** — the script is in the image and was seen to run at boot, not per connection. Whether the address really changes has not been verified.
 
 ## Coming in v1.1 (preview/in-flight)
 
-- **Full burner wipe** — `lethe-burner-wipe` launches in v1.0 and clears app-writable paths, but cm-14.1's `system_data_file` neverallow (`domain.te:495`) reserves writes under `/data/system` to init / installd / system_server / system_app with no extension hook for a custom domain. A clean every-reboot wipe needs an architectural rework — likely triggering Android's factory-reset path through recovery rather than a userspace `rm` sweep.
+- **Reboot wipe** — erase the phone on every restart. In v1.0 the service never starts, because its name is one character too long for Android 7.1. Even once it starts, Android 7.1's security rules keep a script from clearing all of `/data/system`, so a complete wipe probably has to go through recovery's factory reset.
+- **Tor for all apps and all name lookups** — written, and tested in part; not in a release yet.
 - **Dead Man's Switch** — the missed-check-in escalation chain (lock → wipe → optional brick), hint-based recovery. Not in v1.0; do not rely on it.
 - **Duress PIN** — a second PIN that wipes the phone while seeming to unlock it. Not in v1.0: the lock screen does not recognise one.
 - **LETHE Agent** — the in-OS guardian. Provider-agnostic: bring your own LLM key. Cloud first, on-device for capable hardware.
 - **Void launcher** — minimalist clock-and-mascot home screen with gesture navigation.
 - **IPFS OTA** — Tor-routed Ed25519-signed firmware updates (no central update server).
 - **Mesh signaling** — short-range BLE heartbeat between trust-ring devices as DMS transport (not chat — for chat install [Briar](https://briarproject.org) or [Molly-FOSS](https://molly.im)).
-- **Panic wipe** — 5× power-button press, 5-second cancel window. Same `system_data_file` constraint as full burner wipe; ships with it.
+- **Panic wipe** — 5× power-button press, 5-second cancel window. Depends on the reboot wipe.
 - **Android ID rotation** — currently bound to the burner wipe path; lands when full wipe lands.
-- **Tor uid drop** — `lethe-tor` runs as root in v1.0; v1.1 moves it to uid 9050 with proper privilege drop, matching the `tor_uid: 9050` spec in the manifest.
+- **Tor uid drop** — Tor is set up to run as root in v1.0; v1.1 moves it to uid 9050 with proper privilege drop, matching the `tor_uid: 9050` spec in the manifest.
 - **ADB hardening** — paired-host RSA whitelisting, ADB-over-USB only by default. (`ro.adb.secure=1` is already on; the harder constraints come in v1.1.)
 
 ## Supported devices
 
 26 device codenames in the build manifest across 8 brands (Samsung, Pixel, Nothing, Fairphone, OnePlus, Xiaomi, Motorola, Sony) — including a Galaxy Note II from 2012 on the legacy LineageOS 14.1 base.
 
-**v1.0 has been validated on Galaxy Note II (t0lte).** Builds for the other codenames listed in [manifest.yaml](../manifest.yaml) use the same overlay pipeline and are expected to work, but have not been individually verified for v1.0. Per-device validation rolls out in v1.0.x point releases.
+**v1.0 has only been run on a Galaxy Note II (t0lte),** where it starts and is usable but the privacy features listed above do not work. Builds for the other codenames in [manifest.yaml](../manifest.yaml) have not been tested.
 
 Old phones in drawers are not trash — they have screens, mics, speakers, batteries, radios. They're perfect.
 

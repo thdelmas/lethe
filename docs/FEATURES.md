@@ -1,7 +1,10 @@
 # LETHE — Features
 
 Privacy-hardened Android overlay on LineageOS 22.1 (Android 15).
-Works on 300+ devices via LineageOS device trees.
+Meant for the 300+ devices LineageOS supports; v1.0 was only run on one, the Galaxy Note II.
+
+> **This page describes the design, not what works today.** In v1.0 the reboot wipe, Tor and
+> encrypted DNS do not work. See the [release notes](RELEASE-v1.0.0.md).
 
 > **Source of truth:** [manifest.yaml](../manifest.yaml).
 > This document is a human-readable index. If it disagrees with the manifest, the manifest wins.

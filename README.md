@@ -10,21 +10,27 @@ LETHE is named after the river of forgetting in Greek mythology. It's an overlay
 
 ## What ships in v1.0
 
-v1.0 is R&D — the foundation, not the full product. What's actually live in the image:
+v1.0 is R&D. It is not ready to protect anyone: most of the privacy features are in the image but do not work.
 
-- **Debloat** — Google Play Services, Play Store, GSF, Maps, YouTube, TTS, setup wizard removed at build time.
-- **Tracker blocking** — system-level hosts file from StevenBlack and AdAway baked into the system image.
-- **DNS** — v1.0 uses the network's own DNS server. Quad9 DNS-over-TLS is declared in build.prop, but Android does not read those properties, so it never took effect. From v1.1, all name lookups go through Tor.
-- **Tor — daemon + transparent proxy** — Tor runs as a system service under its own SELinux domain, listening on `127.0.0.1:9050` (SOCKS), `:9040` (TransPort), `:5400` (DNSPort). An iptables NAT redirect routes every user-app TCP connection through the TransPort and drops non-DNS UDP. Not a toggle — a firewall rule.
-- **PT bridge selection** — `persist.lethe.tor.bridge_pt` picks obfs4 / meek / webtunnel / snowflake / none at boot.
-- **MAC rotation** — `lethe-mac-rotate` randomizes the WLAN MAC per connection when enabled.
-- **Privacy sensor defaults** — background location, body sensors, and nearby-devices denied by default.
+Working in the published build (Galaxy Note II, t0lte):
+
+- **Google-free** — no Google Play Services, Play Store, Maps, YouTube or other Google apps in the image.
+- **Tracker blocking** — a short built-in hosts list of common ad and tracker domains, blocked for every app. It is not the full StevenBlack or AdAway list.
 - **LETHE theme** — teal-on-black, custom boot animation, dark wallpaper.
-- **Validated** on Galaxy Note II (t0lte) under enforcing SELinux.
+
+In the image or announced, but **not working in v1.0**:
+
+- **Reboot wipe** — it does not run. Nothing is erased when you restart. Treat all your data as still on the phone.
+- **Tor** — the daemon and firewall rules are in the image, but Tor does not start, and traffic goes out directly.
+- **Tor bridges** — not in the v1.0 build.
+- **DNS** — lookups go to the network's own DNS server. Quad9 DNS-over-TLS is declared, but Android does not read those properties.
+- **Sensor defaults** — denying background location, body sensors and nearby devices is declared, but nothing applies it.
+- **MAC rotation** — the script is in the image and was seen to run at boot, not per connection. Whether the address really changes has not been verified.
 
 ## Coming in v1.1
 
-- **Full burner wipe** — `lethe-burner-wipe` launches in v1.0 and clears app-writable paths, but cm-14.1's `system_data_file` neverallow prevents a clean sweep of `/data/system` from any custom domain. The headline every-reboot wipe needs an architectural rework — likely triggering Android's factory-reset path through recovery rather than a userspace `rm` sweep.
+- **Reboot wipe** — erase the phone on every restart. In v1.0 the service never starts, because its name is one character too long for Android 7.1. Even once it starts, Android 7.1's security rules keep a script from clearing all of `/data/system`, so a complete wipe probably has to go through recovery's factory reset.
+- **Tor for all apps and all name lookups** — written, and tested in part; not in a release yet.
 - **Dead Man's Switch** — opt-in escalation chain (lock → wipe → optional brick) on missed check-in. First-boot wizard. **Not ready: do not rely on it yet.** Check-ins and the boot-time timer do not share the same file, so a phone could be wiped despite check-ins.
 - **Duress PIN** — a second PIN that wipes the phone while seeming to unlock it. **Not available yet:** the lock screen does not recognise one.
 - **Mesh signaling (preview)** — short-range BLE heartbeat between devices in your trust ring as DMS transport. Not a messenger — for conversations install [Briar](https://briarproject.org) or [Molly-FOSS](https://molly.im).

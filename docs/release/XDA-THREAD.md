@@ -1,8 +1,8 @@
 # LETHE v1.0.0 — Privacy-first Android overlay on LineageOS
 
-**A LineageOS overlay with full Google debloat, system-level tracker blocking, and Tor transparent-proxy enforcement.**
+**A LineageOS overlay without Google apps and with basic tracker blocking. Its main privacy features do not work yet.**
 
-LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&D — testers wanted, not users yet. What lands today: build-time hardening (debloat, tracker blocking, theme), Tor with iptables transparent-proxy enforcement, MAC rotation, PT bridge selection, Settings.Global runtime applicator. The headline burner-mode wipe ships in v1.1 once the architectural rework around the `system_data_file` neverallow is done. The in-OS AI guardian, Dead Man's Switch, and Void launcher are also v1.1.
+LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&D — testers wanted, not users yet. What works today: no Google apps, a short tracker blocklist, and the theme. The reboot wipe, Tor and encrypted DNS do **not** work in v1.0. The in-OS AI guardian, Dead Man's Switch, and Void launcher are also v1.1.
 
 ---
 
@@ -10,15 +10,14 @@ LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&
 
 | Feature | LineageOS | LETHE v1.0 |
 |---------|-----------|------------|
-| Trackers | Not blocked | System hosts file blocks ad/tracker domains |
+| Trackers | Not blocked | Short built-in hosts list |
 | Google services | Optional | Removed at build time |
 | DNS | Google/ISP | v1.0: the network's DNS server. **v1.1**: all lookups through Tor |
-| Tor daemon | — | Bundled, listens on `127.0.0.1:9050` (SOCKS), `:9040`, `:5400` |
-| Tor enforcement | — | iptables NAT routes user-app TCP through Tor, UDP dropped |
-| PT bridges | — | obfs4 / meek / webtunnel / snowflake via `persist.lethe.tor.bridge_pt` |
-| MAC | Fixed | Per-connection randomization (`persist.lethe.mac_rand`) |
+| Tor | — | In the image, but does not start. **v1.1** |
+| Tor bridges | — | **v1.1** |
+| MAC | Fixed | Script runs at boot; effect not verified |
 | Theme | LineageOS default | Teal-on-black, custom boot animation |
-| Data on reboot (burner) | Persists | Service launches; full wipe needs v1.1 architectural rework |
+| Data on reboot (burner) | Persists | Persists: the wipe does not run. **v1.1** |
 | Android ID rotation | — | **v1.1** (bound to burner-wipe path) |
 | AI guardian | — | **v1.1** |
 | Panic wipe | — | **v1.1** |
@@ -63,7 +62,7 @@ LETHE is not a ROM — it's an overlay you flash on top of LineageOS. v1.0 is R&
 | Brand | Device | Codename | Notes |
 |-------|--------|----------|-------|
 | Samsung | Galaxy Note II | t03g | Exynos 4412, in v1.0.x |
-| Samsung | Galaxy Note II LTE | t0lte | Exynos 4412, **v1.0 validated** |
+| Samsung | Galaxy Note II LTE | t0lte | Exynos 4412, the only phone v1.0 was run on |
 
 The other 24 codenames in the LOS 22.1 table use the same overlay pipeline but have not been individually verified for v1.0; they roll out in v1.0.x point releases.
 
@@ -113,7 +112,7 @@ cd ~/OSmosis && make install && make serve
 
 6. After it finishes, tap "Reboot System"
 
-7. LETHE is now active. Tor daemon listens locally on `127.0.0.1:9050`/`:9040`/`:5400` and the iptables NAT routes user-app TCP through it. Burner-mode full wipe is still v1.1 work — see "Coming in v1.1" below.
+7. LETHE is now installed. Your traffic is not going through Tor and restarting erases nothing: see "What's included in v1.0" below.
 
 ---
 
@@ -127,27 +126,32 @@ When v1.1 ships, the agent's API key will live in /persist (survives the burner-
 
 ## What's included in v1.0
 
-- **Tracker blocking** — system-level hosts file (StevenBlack + AdAway) intercepting ad/tracker domains for every app.
-- **DNS** — v1.0 uses the network's own DNS server; the Quad9 settings in build.prop have no effect. All lookups go through Tor from v1.1.
-- **Full Google debloat** — Play Services, Play Store, GSF, Maps, YouTube, Setup Wizard removed at build time. F-Droid + Aurora Store ship instead.
-- **Tor — daemon + transparent proxy** — bundled, running under enforcing SELinux in its own `tor` domain. Listens on `127.0.0.1:9050` (SOCKS), `:9040` (TransPort), `:5400` (DNSPort). iptables NAT redirects user-app TCP (UIDs 10000–99999) into the TransPort and drops non-DNS UDP.
-- **PT bridge selection** — `persist.lethe.tor.bridge_pt` (one of `none|obfs4|meek|webtunnel|snowflake`) chooses the pluggable transport. One setprop + reboot to switch.
-- **MAC rotation** — `lethe-mac-rotate` re-randomizes the WLAN MAC per connection when `persist.lethe.mac_rand` is enabled.
+- **Google-free** — no Google Play Services, Play Store, Maps, YouTube or other Google apps in the image.
+- **Tracker blocking** — a short built-in hosts list of common ad and tracker domains, blocked for every app. It is not the full StevenBlack or AdAway list.
 - **LETHE theme** — teal-on-black, custom boot animation, dark wallpaper.
-- **Privacy sensor defaults** — background location, body sensors, nearby-devices denied by default for all apps.
+
+In the image or announced, but **not working in v1.0**:
+
+- **Reboot wipe** — it does not run. Nothing is erased when you restart. Treat all your data as still on the phone.
+- **Tor** — the daemon and firewall rules are in the image, but Tor does not start, and traffic goes out directly.
+- **Tor bridges** — not in the v1.0 build.
+- **DNS** — lookups go to the network's own DNS server. Quad9 DNS-over-TLS is declared, but Android does not read those properties.
+- **Sensor defaults** — denying background location, body sensors and nearby devices is declared, but nothing applies it.
+- **MAC rotation** — the script is in the image and was seen to run at boot, not per connection. Whether the address really changes has not been verified.
 
 ## Coming in v1.1
 
-- **Full burner-mode wipe** — the `lethe-burner-wipe` service launches in v1.0 and clears app-writable paths, but cm-14.1's `system_data_file` neverallow (`domain.te:495`) reserves writes under `/data/system` to init / installd / system_server / system_app with no extension hook for a custom domain. A clean every-reboot wipe needs an architectural rework — likely triggering Android's factory-reset path through recovery.
+- **Reboot wipe** — erase the phone on every restart. In v1.0 the service never starts, because its name is one character too long for Android 7.1. Even once it starts, Android 7.1's security rules keep a script from clearing all of `/data/system`, so a complete wipe probably has to go through recovery's factory reset.
+- **Tor for all apps and all name lookups** — written, and tested in part; not in a release yet.
 - **Android ID rotation** — currently bound to the burner-wipe path; lands when full wipe lands.
 - **LETHE agent** — in-OS AI guardian with tool calling, provider-agnostic (bring your own key), on-device models for capable hardware.
 - **Void launcher** — minimalist clock + mascot home screen with gesture navigation.
 - **Dead man's switch** — missed-check-in escalation chain (lock → wipe → optional brick) with hint-based recovery. Not usable yet.
 - **Duress PIN** — a second PIN that wipes the phone while seeming to unlock it. Not usable yet: the lock screen does not recognise one.
-- **Panic wipe** — 5× power-button press = instant wipe. Same `system_data_file` constraint as full burner wipe; ships with it.
+- **Panic wipe** — 5× power-button press = instant wipe. Depends on the reboot wipe.
 - **Mesh signaling preview** — short-range BLE heartbeat between trust-ring devices as DMS transport (chat lives in Briar/Molly, not the mesh).
 - **IPFS OTA** — Tor-routed, Ed25519-signed firmware updates.
-- **Tor uid drop** — `lethe-tor` runs as root in v1.0; v1.1 moves it to uid 9050 with proper privilege drop.
+- **Tor uid drop** — Tor is set up to run as root in v1.0; v1.1 moves it to uid 9050 with proper privilege drop.
 - **ADB hardening** — paired-host RSA whitelisting, ADB-over-USB only by default. (`ro.adb.secure=1` is already on.)
 - **Anthropic OAuth** — use your claude.ai subscription as the agent backend.
 
@@ -195,13 +199,13 @@ Check your local laws regarding encryption and privacy software before installin
 A: No. LETHE is an overlay on LineageOS — you can always re-flash stock LineageOS to remove it.
 
 **Q: Does v1.0 actually wipe data on reboot?**
-A: Partially. `lethe-burner-wipe` launches and clears app-writable paths under `/data/data` and `/data/user`, but cm-14.1's `system_data_file` neverallow blocks any custom SELinux domain from writing under `/data/system` — so a clean sweep needs an architectural rework. v1.1 will trigger Android's factory-reset path via recovery instead of a userspace `rm`. v1.0's Tor enforcement and tracker blocking are fully active.
+A: No. The wipe service never starts, so nothing is erased. Tor does not start either. Both are planned for v1.1.
 
 **Q: When does the AI guardian ship?**
 A: v1.1. v1.0 is the foundation it'll run on (system service slot, agent settings UI, EU AI Act consent flow). When v1.1 ships, it'll route to a cloud LLM via your API key, with on-device models for capable hardware.
 
 **Q: Why not just use GrapheneOS?**
-A: Different goals. GrapheneOS is deeper security on Pixels only. LETHE is operational security (burner mode, identity rotation, tracker blocking) on 26 device codenames across 8 brands.
+A: Different goals. GrapheneOS is deeper security on Pixels only. LETHE aims at operational security (reboot wipe, identity rotation, tracker blocking) on 26 device codenames across 8 brands.
 
 **Q: My old phone from 2012 — will it work?**
 A: If it runs LineageOS, probably yes. The Galaxy Note II (2012) is a tested device.

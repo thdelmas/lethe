@@ -1,7 +1,9 @@
 # LETHE — Privacy Policy
 
-**Last updated:** 2026-04-11
-**Applies to:** LETHE v1.0.0+
+**Last updated:** 2026-12-24
+**Applies to:** LETHE as designed, from v1.1. **In v1.0 the reboot wipe, Tor and encrypted DNS do
+not work:** restarting erases nothing and traffic goes out directly. See
+[the release notes](docs/RELEASE-v1.0.0.md).
 
 ---
 
