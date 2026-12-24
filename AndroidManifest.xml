@@ -108,6 +108,7 @@
         <!-- Dead man's switch check-in receiver -->
         <receiver
             android:name="org.osmosis.lethe.CheckinReceiver"
+            android:permission="android.permission.DUMP"
             android:exported="true">
             <intent-filter>
                 <action android:name="lethe.intent.CHECKIN_DUE" />
@@ -115,8 +116,11 @@
         </receiver>
 
         <!-- DMS Stage 2 escalation — routes to AutoWipePolicy -->
+        <!-- Can wipe the phone: only senders allowed to factory-reset it (root,
+             system, lock screen) are heard. -->
         <receiver
             android:name="org.osmosis.lethe.DmsEscalateReceiver"
+            android:permission="android.permission.MASTER_CLEAR"
             android:exported="true">
             <intent-filter>
                 <action android:name="lethe.intent.DMS_ESCALATE_STAGE2" />
@@ -327,8 +331,11 @@
             android:foregroundServiceType="connectedDevice" />
 
         <!-- Duress PIN receiver (silent wipe on fake unlock) -->
+        <!-- Can wipe the phone: only senders allowed to factory-reset it (root,
+             system, lock screen) are heard. -->
         <receiver
             android:name="org.osmosis.lethe.DuressPinReceiver"
+            android:permission="android.permission.MASTER_CLEAR"
             android:exported="true">
             <intent-filter>
                 <action android:name="lethe.intent.DURESS_UNLOCK" />
@@ -338,6 +345,7 @@
         <!-- OTA update notification receiver -->
         <receiver
             android:name="org.osmosis.lethe.OtaReceiver"
+            android:permission="android.permission.DUMP"
             android:exported="true">
             <intent-filter>
                 <action android:name="lethe.intent.OTA_AVAILABLE" />
