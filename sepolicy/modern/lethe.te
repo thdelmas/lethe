@@ -1,0 +1,23 @@
+# LETHE on modern Android (Android 15) — the agent only.
+#
+# The cm-14.1 policy one directory up breaks modern neverallow rules, so it is
+# not used here. This covers what the agent needs to start, answer LETHE's app
+# on the loopback address and reach a chat provider. Under enforcing SELinux,
+# its shell, file and device-state tools stay denied.
+#
+# Tor and the boot scripts have no domain here yet: they run as init, which
+# works in permissive mode only.
+
+type lethe, domain, coredomain;
+type lethe_exec, system_file_type, exec_type, file_type;
+
+init_daemon_domain(lethe)
+net_domain(lethe)
+
+# The start script, and the agent it execs.
+allow lethe lethe_exec:file rx_file_perms;
+allow lethe shell_exec:file rx_file_perms;
+allow lethe toolbox_exec:file rx_file_perms;
+
+# Who is calling (agent/src/caller.rs). Without this the agent refuses everyone.
+allow lethe proc_net_tcp_udp:file r_file_perms;

@@ -1,0 +1,2 @@
+/system/bin/lethe-agent-start\.sh  u:object_r:lethe_exec:s0
+/system/bin/lethe-agent            u:object_r:lethe_exec:s0

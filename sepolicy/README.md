@@ -65,12 +65,17 @@ Target depends on the source tree:
 2. Use `seclabel u:r:lethe:s0` in the init.rc service definition
 3. If the binary needs permissions not in `lethe.te`, add allow rules here
 
+## Modern Android
+
+`modern/` holds the policy for LineageOS 15.1+ trees. It covers the agent only:
+the cm-14.1 policy here breaks modern neverallow rules. Tor and the boot scripts
+have no domain there yet, so those builds still need permissive mode.
+
 ## Agent caller check
 
 The agent looks up who is calling it in `/proc/net/tcp` and `/proc/net/tcp6`
-(`agent/src/caller.rs`) and refuses everyone when it cannot read them. On
-releases with the `proc_net_tcp_udp` type, the agent's domain needs read access
-to it. cm-14.1 has no such type; `proc_net` covers it there.
+(`agent/src/caller.rs`) and refuses everyone when it cannot read them. `modern/`
+grants this through `proc_net_tcp_udp`; on cm-14.1, `proc_net` covers it.
 
 ## Trust boundary
 

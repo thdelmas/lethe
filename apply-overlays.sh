@@ -410,18 +410,7 @@ chmod 755 "$SCRIPT_DIR/scripts/runtime/lethe-agent-start.sh"
 add_to_system "$SCRIPT_DIR/scripts/runtime/lethe-agent-start.sh" "system/bin/lethe-agent-start.sh"
 install_initrc init.lethe-agent.rc agent
 
-# Bundle the native agent backend when a matching-arch build exists.
-# The start script looks for it at /system/extras/lethe/agent/lethe-agent
-# and idles when absent (armv7 devices, or agent not built). Only the
-# arm64 binary is bundled — cm-14.1 armv7 devices never get a mismatched
-# binary (the ENOEXEC lesson from the tor prebuilt).
-AGENT_BIN="$SCRIPT_DIR/agent/target/aarch64-linux-android/release/lethe-agent"
-if [ "$PREBUILT_ARCH" = "arm64-v8a" ] && [ -f "$AGENT_BIN" ]; then
-    add_to_system "$AGENT_BIN" "system/extras/lethe/agent/lethe-agent"
-    echo "  -> LETHE agent backend bundled (arm64-v8a)."
-else
-    echo "  -> LETHE agent backend not bundled ($PREBUILT_ARCH / no build); start script will idle."
-fi
+lethe_bundle_agent "$SCRIPT_DIR" "$PREBUILT_ARCH" "$PROPS_TARGET"
 echo "  -> LETHE agent packaging complete."
 
 # ── 12. SELinux policy ──

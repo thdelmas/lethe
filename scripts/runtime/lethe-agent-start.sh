@@ -7,7 +7,9 @@
 # backend). If the binary is missing we idle instead of exiting, because
 # init.lethe-agent.rc declares lethe-agent without `oneshot` — exiting would
 # fail-loop the service forever.
-BIN=/system/extras/lethe/agent/lethe-agent
+# In /system/bin because the build makes files there executable; elsewhere
+# they are copied without the execute bit.
+BIN=/system/bin/lethe-agent
 if [ ! -x "$BIN" ]; then
     log -t lethe-agent "backend not installed at $BIN; idling."
     while :; do

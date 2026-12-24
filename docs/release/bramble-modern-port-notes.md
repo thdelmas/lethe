@@ -29,7 +29,7 @@ systemd-run --user --unit=lethe-build --collect \
 ## The seven port fixes (all in apply-overlays.sh unless noted)
 
 1. **Agent backend was never bundled.** `lethe-agent-start.sh` idles when
-   `/system/extras/lethe/agent/lethe-agent` is absent, and no build step
+   its binary (now `/system/bin/lethe-agent`) is absent, and no build step
    ever installed it — so every prior OTA shipped an idle guardian. Now
    bundled on arm64 builds only (armv7 devices never get a mismatched
    binary — the ENOEXEC lesson from the tor prebuilt). Cross-build first:
@@ -118,7 +118,7 @@ systemd-run --user --unit=lethe-build --collect \
 ## SELinux
 
 `sepolicy/file_contexts` gained a `lethe_exec` label for the bundled
-`/system/extras/lethe/agent/lethe-agent` so the in-domain exec is allowed
+agent binary (now `/system/bin/lethe-agent`) so the in-domain exec is allowed
 under enforcing. Watch first boot for `avc` denials
 (`dmesg | grep -i avc`) — the agent domain may need more allows once it
 actually runs on-device.
@@ -169,10 +169,7 @@ this target, never by discovering it 20 minutes into `mka bacon`):
    not a syntax fix.** Same family as the `system_data_file` neverallow
    that already blocks the v1.1 burner wipe. **Open.**
 
-**Current state.** `install-sepolicy.sh` skips modern trees by default
-so `mka bacon` keeps building; the cost is the status quo (no `lethe`
-domain, agent restart-loops — harmless on the permissive diag build,
-blocking for enforcing). Set `LETHE_SEPOLICY_MODERN=1` to install once
-the domain is reworked. The wiring fix and the legacy-type strip are
-already in place behind that flag, so the next attempt starts at the
-neverallows rather than re-deriving any of the above.
+**Current state.** Modern trees get `sepolicy/modern/`, a small policy for the
+agent only. It compiles against the Android 15 platform policy, neverallows
+included, for user and userdebug. It has not run on a device yet. Tor and the
+boot scripts still have no domain, so an enforcing build remains open.

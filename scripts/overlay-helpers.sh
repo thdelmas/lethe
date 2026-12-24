@@ -86,7 +86,7 @@ LETHE_APR
 # Modern-tree board-config fixups (no-op on cm-14.1). Android 15 hard-errors
 # on ELF prebuilts shipped through PRODUCT_COPY_FILES (it wants
 # cc_prebuilt_binary). LETHE ships two that way — system/bin/tor and the
-# bundled system/extras/lethe/agent/lethe-agent — so set the legacy escape
+# bundled system/bin/lethe-agent — so set the legacy escape
 # hatch in the device's Lineage board config, which is in the board-config
 # include chain. cm-14.1 predates the check. Tech debt: the "correct" fix is
 # per-binary cc_prebuilt_binary modules with check_elf_files handling.
@@ -270,4 +270,28 @@ LETHE_BP
             echo "  -> Android.bp generated (Soong / modern LOS target)."
             ;;
     esac
+}
+
+# Bundle the native agent backend when a matching-arch build exists. The start
+# script looks for it at /system/bin/lethe-agent and idles when absent (armv7
+# devices, or agent not built). Only the arm64 binary is bundled, so armv7
+# devices never get a mismatched one (the ENOEXEC lesson from the tor prebuilt).
+# Args: <script_dir> <prebuilt_arch> <props_target>
+lethe_bundle_agent() {
+    local script_dir="$1" arch="$2" props_target="$3"
+    local bin="$script_dir/agent/target/aarch64-linux-android/release/lethe-agent"
+    if [ "$arch" != "arm64-v8a" ] || [ ! -f "$bin" ]; then
+        echo "  -> LETHE agent backend not bundled ($arch / no build); start script will idle."
+        return 0
+    fi
+    if [ -n "$(find "$script_dir/agent/src" "$script_dir/agent/Cargo.lock" -newer "$bin" -print -quit)" ]; then
+        echo "  -> ERROR: the agent build is older than its source. Run agent/build.sh aarch64-linux-android" >&2
+        return 1
+    fi
+    # Trees prepared earlier still list the old, non-executable location.
+    if [ -f "$props_target" ]; then
+        sed -i '\#:system/extras/lethe/agent/lethe-agent#d' "$props_target"
+    fi
+    add_to_system "$bin" "system/bin/lethe-agent"
+    echo "  -> LETHE agent backend bundled (arm64-v8a)."
 }
