@@ -2,7 +2,7 @@
 
 **Logical Erasure & Total History Elimination** — a privacy-hardened Android overlay on LineageOS.
 
-LETHE is named after the river of forgetting in Greek mythology. It's an overlay applied at build time to LineageOS — not a fork. The pitch: privacy-first, AI-native, provider-agnostic. The phone aims to forget by default — that's the long-term point. v1.0 is the foundation; the runtime that makes the OS forget arrives in v1.1.
+LETHE is named after the river of forgetting in Greek mythology. It's an overlay applied at build time to LineageOS — not a fork. The scope is privacy: the phone aims to forget by default — that's the long-term point. v1.0 is the foundation; the runtime that makes the OS forget arrives in v1.1.
 
 - **Release notes:** [docs/RELEASE-v1.0.0.md](docs/RELEASE-v1.0.0.md)
 - **Privacy policy and disclaimers:** [PRIVACY.md](PRIVACY.md)
@@ -29,8 +29,16 @@ v1.0 is R&D — the foundation, not the full product. What's actually live in th
 - **Mesh signaling (preview)** — short-range BLE heartbeat between devices in your trust ring as DMS transport. Not a messenger — for conversations install [Briar](https://briarproject.org) or [Molly-FOSS](https://molly.im).
 - **Panic wipe** — 5× power button press, 5-second cancel window. Same `system_data_file` constraint as burner wipe — ships when that's resolved.
 - **IPFS OTA** — firmware updates resolved via signed IPNS, fetched via Tor SOCKS, Ed25519-verified.
-- **Void launcher** — minimalist clock + mascot home screen. No icons, no widgets, no search bar.
-- **AI guardian** — system-service agent (`org.osmosis.lethe.agent` on `localhost:8080`). Provider-agnostic: bring your own key.
+
+## Agent layer: moving out
+
+The on-device agent and its interface are no longer part of the LETHE roadmap. They are planned to move to a separate project, so that LETHE stays a privacy OS and the agent can target more than one operating system. This covers:
+
+- **AI guardian** — system-service agent (`org.osmosis.lethe.agent` on `localhost:8080`), provider-agnostic, bring your own key.
+- **Void launcher** — clock + mascot home screen, the agent's surface on the phone.
+- **Voice and text exchange** with the agent.
+
+The code stays in this repository (`agent/`, `static/`, the agent `initrc/` service) until that project exists. It is not in the v1.0 image described above.
 
 ## Supported devices
 
