@@ -7,6 +7,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -166,6 +167,15 @@ public class ChatActivity extends Activity
         });
         bar.addView(send);
         root.addView(bar);
+        /* Android 15 is edge-to-edge: adjustResize no longer shrinks the
+         * window, so pad for bars + keyboard (deprecated API: cm-14.1). */
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
+                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+                return in.consumeSystemWindowInsets();
+            }
+        });
         setContentView(root);
     }
 
@@ -445,8 +455,9 @@ public class ChatActivity extends Activity
 
     private static String activeProvider() {
         try {
-            return new JSONObject(LetheConfig.loadPersistedConfig())
-                .optString("active_provider", null);
+            JSONObject cfg = new JSONObject(LetheConfig.loadPersistedConfig());
+            // optString turns a JSON null into the string "null".
+            return cfg.isNull("active_provider") ? null : cfg.optString("active_provider");
         } catch (Exception e) {
             return null;
         }
