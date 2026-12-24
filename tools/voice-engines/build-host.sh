@@ -22,13 +22,15 @@ if [[ ! -x work/piper-venv/bin/piper ]]; then
     python3 -m venv work/piper-venv
     work/piper-venv/bin/pip install --quiet piper-tts
 fi
-ln -sf "$(pwd)/work/piper-venv/bin/piper" dist/host/piper
+# A wrapper, not a link to bin/piper: pip scripts hardcode the venv's
+# absolute path and break when the checkout moves.
+rm -f dist/host/piper
+cat > dist/host/piper <<'PIPER'
+#!/usr/bin/env bash
+here="$(cd "$(dirname "$0")" && pwd)"
+exec "$here/../../work/piper-venv/bin/python3" -m piper "$@"
+PIPER
+chmod +x dist/host/piper
 
 echo
-echo "Host engines ready. Run the agent core with:"
-echo "  export LETHE_WHISPER_BIN=$(pwd)/dist/host/whisper-cli"
-echo "  export LETHE_WHISPER_MODEL=$(pwd)/models/ggml-tiny.bin"
-echo "  export LETHE_PIPER_BIN=$(pwd)/dist/host/piper"
-echo "  export LETHE_PIPER_MODEL=$(pwd)/models/piper/en_US-amy-medium.onnx"
-echo "  cargo run --manifest-path ../../agent/Cargo.toml"
-echo "then:  adb reverse tcp:8080 tcp:8080"
+echo "Host engines ready. Start the brain with ./host-brain.sh"

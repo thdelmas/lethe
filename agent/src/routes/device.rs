@@ -16,7 +16,7 @@ pub struct DeviceState {
 
 async fn get_device() -> Json<DeviceState> {
     Json(DeviceState {
-        tor: service_running("lethe-tor").await,
+        tor: service_running("lethe_tor").await,
         burner_mode: prop_bool("persist.lethe.burner.enabled").await,
         trackers_blocked: read_tracker_count().await,
         battery: read_battery_level().await,
@@ -105,4 +105,68 @@ async fn detect_connectivity() -> String {
 
 pub fn router() -> Router {
     Router::new().route("/api/device", get(get_device))
+}
+
+/// Same contract, read from the phone over adb: in host-brain mode this
+/// process runs on the dev machine, whose own state would be wrong.
+pub fn adb_router() -> Router {
+    Router::new().route("/api/device", get(get_device_adb))
+}
+
+/// One round trip; nothing here sends traffic from the phone.
+const ADB_SCRIPT: &str = "dumpsys battery | grep -E '^  (level|status):'; \
+echo tor=$(getprop init.svc.lethe_tor); \
+echo burner=$(getprop persist.lethe.burner.enabled); \
+echo dms=$(getprop persist.lethe.deadman.enabled); \
+echo trackers=$(grep -c '^0.0.0.0' /system/etc/hosts); \
+dumpsys connectivity 2>/dev/null | grep -qE 'Active default network: [0-9]' \
+&& echo net=online || echo net=offline";
+
+async fn get_device_adb() -> axum::response::Response {
+    use axum::{http::StatusCode, response::IntoResponse};
+    let run = tokio::process::Command::new("adb").args(["shell", ADB_SCRIPT]).output();
+    match tokio::time::timeout(std::time::Duration::from_secs(4), run).await {
+        Ok(Ok(o)) if o.status.success() => {
+            Json(parse_adb_state(&String::from_utf8_lossy(&o.stdout))).into_response()
+        }
+        _ => (StatusCode::SERVICE_UNAVAILABLE, "phone not reachable over adb").into_response(),
+    }
+}
+
+fn parse_adb_state(out: &str) -> DeviceState {
+    let get = |key: &str| {
+        out.lines().find_map(|l| l.trim().strip_prefix(key)).map(str::trim).unwrap_or("")
+    };
+    let on = |key: &str| matches!(get(key), "1" | "true");
+    DeviceState {
+        tor: get("tor=") == "running",
+        burner_mode: on("burner="),
+        trackers_blocked: get("trackers=").parse().unwrap_or(0),
+        battery: get("level:").parse().ok(),
+        // BatteryManager: 2 = charging, 5 = full.
+        battery_charging: get("status:").parse::<u8>().ok().map(|s| s == 2),
+        connectivity: if get("net=") == "online" { "online" } else { "offline" }.into(),
+        dead_mans_switch: on("dms="),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_adb_output() {
+        let d = parse_adb_state(
+            "  status: 2\n  level: 14\ntor=running\nburner=false\ndms=\ntrackers=37\nnet=offline\n",
+        );
+        assert_eq!((d.battery, d.battery_charging), (Some(14), Some(true)));
+        assert!(d.tor && !d.burner_mode && !d.dead_mans_switch);
+        assert_eq!((d.trackers_blocked, d.connectivity.as_str()), (37, "offline"));
+    }
+
+    #[test]
+    fn missing_values_are_unknown_not_invented() {
+        let d = parse_adb_state("");
+        assert_eq!((d.battery, d.battery_charging, d.tor), (None, None, false));
+    }
 }

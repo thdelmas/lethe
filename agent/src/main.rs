@@ -28,6 +28,18 @@ use tower_http::cors::{Any, CorsLayer};
 
 #[tokio::main]
 async fn main() {
+    // Dev machine standing in for the phone's brain over `adb reverse`
+    // (docs/design/voice-io.md). Chat, speech and read-only device state, no CORS: the
+    // full app lets any web page call shell and files on this host.
+    if std::env::var("LETHE_HOST_BRAIN").is_ok_and(|v| v == "1") {
+        eprintln!("lethe-agent: host-brain mode, chat, speech and device-state routes only");
+        let app = Router::new()
+            .merge(routes::audio::router())
+            .merge(routes::device::adb_router())
+            .merge(routes::llm::router().with_state(Arc::new(LlmState::new())));
+        return serve(app).await;
+    }
+
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
@@ -87,6 +99,10 @@ async fn main() {
         .merge(routes::state::router().with_state(agent))
         .layer(cors);
 
+    serve(app).await;
+}
+
+async fn serve(app: Router) {
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
     eprintln!("lethe-agent listening on {addr}");
 
