@@ -94,11 +94,17 @@ Review each provider's privacy policy before configuring their service.
 
 ## Network traffic
 
-- All network traffic is routed through **Tor** by default (transparent proxy, not a toggle)
-- DNS queries are resolved through Tor
-- UDP is blocked for user apps (Tor is TCP-only)
-- The Tor circuit is isolated per app to prevent cross-app correlation
-- No traffic bypasses the Tor firewall rules
+- App traffic (TCP over IPv4) is routed through **Tor** by default (transparent proxy, not a
+  toggle), for every Android user on the device
+- Other app traffic is blocked: UDP, because Tor is TCP-only, and IPv6
+- System traffic, such as time sync and update checks, goes out directly, not through Tor
+- **DNS: do not count on Tor.** Queries an app sends itself go to Tor, but most apps ask Android
+  to look names up, and Android may send those lookups directly. Your network or DNS provider
+  could then see which sites you look up
+- Tor circuits are separated by destination, not by app, so two apps contacting the same server
+  may share one
+- The rules load once Android has finished starting. An app that runs before that may connect
+  directly
 
 ## Messaging
 
