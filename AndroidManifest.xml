@@ -17,6 +17,14 @@
          (animation scale, lockscreen notification visibility) — signature
          permission, granted via the platform key. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- TYPE_KEYGUARD_DIALOG window for the lock-screen mascot — signature
+         permission, granted via the platform key. -->
+    <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW" />
+    <!-- Tap the keyguard mascot → summon the bouncer via
+         IWindowManager.dismissKeyguard. Plain `signature` (not
+         signature|privileged), so the platform key grants it and it needs
+         NO entry in privapp-permissions-*.xml. -->
+    <uses-permission android:name="android.permission.CONTROL_KEYGUARD" />
 
     <!-- Mesh signaling (BLE heartbeat) -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -33,6 +41,7 @@
         android:label="LETHE"
         android:icon="@mipmap/ic_lethe"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:persistent="true">
 
         <!-- LetheActivity (the WebView host) was removed in #192: WebView is
@@ -66,6 +75,12 @@
         <!-- Persistent notification service — always-on quick access -->
         <service
             android:name="org.osmosis.lethe.LetheNotificationService"
+            android:exported="false">
+        </service>
+
+        <!-- Lock-screen mascot (persist.lethe.mascot.keyguard) -->
+        <service
+            android:name="org.osmosis.lethe.KeyguardMascotService"
             android:exported="false">
         </service>
 
@@ -156,6 +171,25 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="lethe.intent.VOICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Void launcher — the avatar as home screen. CATEGORY_HOME
+             makes Android's default-launcher chooser offer this vs the
+             legacy UI (Trebuchet); the stock UX stays one Settings
+             toggle away. stateNotNeeded per the launcher contract. -->
+        <activity
+            android:name="org.osmosis.lethe.LauncherActivity"
+            android:label="LETHE Home"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>

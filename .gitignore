@@ -54,3 +54,13 @@ node_modules/
 
 # Private grant-application drafts (kept in a separate private repository)
 lethe-nlnet-*.md
+static/*.sprite.png.*
+# extracted historical taproot models (re-extract: git show 87242e6/acfd45e:static/mascot-taproot.glb)
+static/mascot-taproot-old.glb
+static/mascot-taproot-mid.glb
+static/lethe-3d-old.glb
+static/mascot-3d-preview.html
+# mascot-stone.glb = un-shelled INPUT, mascot.glb = shelled OUTPUT that ships.
+# Regenerate the output with tools/mascot-shell/ — never shell the output again.
+prebuilt/filament/mascot.glb
+prebuilt/filament/mascot-stone.glb

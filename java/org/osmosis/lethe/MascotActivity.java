@@ -20,6 +20,11 @@ import android.widget.TextView;
  * open the chat, mirroring the home-screen gesture in
  * static/launcher.js. Long-press cycles the conversation states for
  * visual verification until the agent drives them (phase 2).
+ *
+ * persist.lethe.mascot.tap=cycle turns tap into the state-cycler too
+ * (chat NOT reachable while set) — test harness for per-state color
+ * tints (persist.lethe.mascot.tint=on) and the coming tap-driven
+ * temporal state behavior.
  */
 public class MascotActivity extends Activity {
 
@@ -29,7 +34,7 @@ public class MascotActivity extends Activity {
         MascotView.STATE_ALERT, MascotView.STATE_SLEEP,
     };
 
-    private MascotView mascot;
+    private View mascot;              // SpriteMascotView or MascotView
     private TextView hint;
     private int demoIndex;
 
@@ -39,7 +44,9 @@ public class MascotActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF080808);
 
-        mascot = new MascotView(this);
+        // Same chooser as every other mascot surface (MascotViews):
+        // live Filament render (gated) → sprite strips → Canvas guardian.
+        mascot = MascotViews.create(this);
         root.addView(mascot, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT));
@@ -56,8 +63,22 @@ public class MascotActivity extends Activity {
             .getDisplayMetrics().density);
         root.addView(hint, lp);
 
+        // Re-arm the lock-screen mascot after an adb install -r kills the
+        // process — launching this activity is the shell-reachable hook
+        // (the service itself is not exported).
+        if (KeyguardMascotService.isEnabled()) {
+            startService(new Intent(this, KeyguardMascotService.class));
+        }
+
         mascot.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                if ("cycle".equals(LetheConfig.get(
+                        "persist.lethe.mascot.tap", ""))) {
+                    demoIndex = (demoIndex + 1) % DEMO_STATES.length;
+                    setMascotState(DEMO_STATES[demoIndex]);
+                    hint.setText(DEMO_STATES[demoIndex]);
+                    return;
+                }
                 Intent chat = new Intent(MascotActivity.this, ChatActivity.class);
                 startActivity(chat);
             }
@@ -65,11 +86,15 @@ public class MascotActivity extends Activity {
         mascot.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
                 demoIndex = (demoIndex + 1) % DEMO_STATES.length;
-                mascot.setMascotState(DEMO_STATES[demoIndex]);
+                setMascotState(DEMO_STATES[demoIndex]);
                 hint.setText(DEMO_STATES[demoIndex]);
                 return true;
             }
         });
         setContentView(root);
+    }
+
+    private void setMascotState(String state) {
+        MascotViews.setState(mascot, state);
     }
 }
