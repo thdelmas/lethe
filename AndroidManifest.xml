@@ -337,6 +337,7 @@
              activity crashes; see lethe#159. -->
         <receiver
             android:name="org.osmosis.lethe.PairReceiver"
+            android:permission="android.permission.DUMP"
             android:exported="true">
             <intent-filter>
                 <action android:name="lethe.intent.PAIR" />
