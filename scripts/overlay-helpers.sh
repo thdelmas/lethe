@@ -97,9 +97,13 @@ lethe_modern_board_fixups() {
     [ "$props_target" = "vendor/lineage/config/common.mk" ] || return 0
     [ -n "$codename" ] || return 0
 
-    local bc
-    bc=$(ls device/*/"$codename"/BoardConfigLineage.mk 2>/dev/null | head -1)
-    [ -n "$bc" ] || bc=$(ls device/*/"$codename"/BoardConfig.mk 2>/dev/null | head -1)
+    local bc="" candidate
+    for candidate in device/*/"$codename"/BoardConfigLineage.mk device/*/"$codename"/BoardConfig.mk; do
+        if [ -f "$candidate" ]; then
+            bc="$candidate"
+            break
+        fi
+    done
     if [ -n "$bc" ] && ! grep -q "BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES" "$bc"; then
         cat >> "$bc" <<'LETHE_BROKEN'
 
