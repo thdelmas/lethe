@@ -181,7 +181,7 @@ features:
     ntp:
       server: "time.cloudflare.com"     # No Google NTP
     captive_portal:
-      url: "https://connectivity.grapheneos.org/generate_204"  # No Google check
+      mode: "disabled"                  # Android's own check is off
 
   tracker_blocking:
     description: "System-level tracker and ad blocking via hosts file"

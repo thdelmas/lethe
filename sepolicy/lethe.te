@@ -74,7 +74,7 @@ allow lethe self:rawip_socket { create getopt setopt };
 # ── Property access ──
 # Read persist.lethe.* via getprop (tor-pt-select reads bridge_pt,
 # apply-settings reads settings_applied gate). Write persist.lethe.*
-# (apply-settings sets persist.lethe.settings_applied=1 once it ran).
+# (apply-settings records there which settings list it applied).
 # persist.lethe.* is labeled system_prop in sepolicy/property_contexts —
 # that's the type cm-14.1 stock policy defines for general persist+system
 # properties; persist_prop doesn't exist in this AOSP era. A future

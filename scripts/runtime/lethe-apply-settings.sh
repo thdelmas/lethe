@@ -3,19 +3,21 @@
 # Installed to /system/bin/ at build time. Triggered by init.lethe-settings.rc
 # on sys.boot_completed=1. Settings.Global keys (e.g. captive_portal_mode)
 # live in the Settings provider DB, not build.prop, so they need a runtime
-# applicator. Runs once per device — gated on persist.lethe.settings_applied.
+# applicator. Runs once per version of the list, so that changes the user makes
+# later are kept; persist.lethe.settings_applied holds the list's checksum.
 set -e
 
 CONF=/system/extras/lethe/settings-global.conf
 FLAG=persist.lethe.settings_applied
 
-if [ "$(getprop $FLAG)" = "1" ]; then
-    log -t lethe-settings "already applied; skipping"
+if [ ! -f "$CONF" ]; then
+    log -t lethe-settings "no conf at $CONF; nothing to do"
     exit 0
 fi
 
-if [ ! -f "$CONF" ]; then
-    log -t lethe-settings "no conf at $CONF; nothing to do"
+version="$(cksum < "$CONF" | cut -d' ' -f1)"
+if [ "$(getprop $FLAG)" = "$version" ]; then
+    log -t lethe-settings "already applied; skipping"
     exit 0
 fi
 
@@ -29,7 +31,9 @@ while IFS= read -r line || [ -n "$line" ]; do
             key="${line%%=*}"
             val="${line#*=}"
             [ -z "$key" ] && continue
-            if settings put global "$key" "$val" 2>/dev/null; then
+            # Read it back: `settings` can fail and still report success.
+            settings put global "$key" "$val" 2>/dev/null || true
+            if [ "$(settings get global "$key" 2>/dev/null)" = "$val" ]; then
                 ok=$((ok + 1))
             else
                 fail=$((fail + 1))
@@ -40,4 +44,7 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < "$CONF"
 
 log -t lethe-settings "applied=$ok failed=$fail"
-setprop $FLAG 1
+# Only when all of them took; otherwise the next boot tries again.
+if [ "$fail" -eq 0 ]; then
+    setprop $FLAG "$version"
+fi
