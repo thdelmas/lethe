@@ -52,6 +52,13 @@ if [ "$1" = block ]; then
     exit 0
 fi
 
+# Android repeats "boot completed" when its core restarts; the rules survive that.
+if iptables -w -t nat -C OUTPUT -m owner --uid-owner "$APPS" -p tcp \
+    -j REDIRECT --to-ports 9040 2>/dev/null; then
+    log -t lethe-tor "Already applied"
+    exit 0
+fi
+
 # Normally in place since early boot; never redirect without it.
 iptables -w -C OUTPUT -m owner --uid-owner "$APPS" -j DROP 2>/dev/null || block
 
