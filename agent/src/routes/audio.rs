@@ -149,7 +149,9 @@ fn try_whisper_blocking(wav_path: &str) -> Option<String> {
             "-f",
             wav_path,
             "--no-timestamps",
-            "-nt",
+            // Without this whisper takes everything for English.
+            "--language",
+            "auto",
         ])
         .output()
         .ok()?;
