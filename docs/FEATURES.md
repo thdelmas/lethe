@@ -48,6 +48,8 @@ User-app TCP is routed through Tor, for every Android user on the device. Other 
 - obfs4 bridges for censored networks
 - Orbot pre-installed as optional UI (Tor runs as system service regardless)
 
+**Known limit: networks with IPv6 only.** There, Tor does not connect, and apps and name lookups stay blocked. Nothing leaks, but nothing works. The cause is that Tor's default settings connect over IPv4, and many phone kernels cannot redirect IPv6 into Tor. If a Wi-Fi network that normally offers IPv4 stops working, reconnect to it.
+
 ### IPFS OTA
 Firmware updates over IPFS, Ed25519-signed manifests, swarm reached via Tor.
 - IPNS channel `lethe-updates`, 6-hour check interval
