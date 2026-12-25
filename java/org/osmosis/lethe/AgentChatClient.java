@@ -22,7 +22,7 @@ import java.util.List;
  * The local agent core on localhost:8080 is OpenAI-compatible and streamed
  * (stream=true, SSE). Cloud providers (lethe#196) are non-streamed and, per
  * the active config, formatted as Anthropic ({@code /v1/messages}) or
- * OpenAI-compatible ({@code /chat/completions}). Before any message leaves
+ * OpenAI-compatible ({@code /chat/completions}), see {@link CloudChat}. Before any message leaves
  * the device on a cloud call it passes through context truncation (lethe#97)
  * and PII redaction (lethe#96, {@link LetheRedact}). All callbacks arrive on
  * the main thread.
@@ -33,6 +33,8 @@ final class AgentChatClient {
         void onDelta(String chunk);
         void onComplete(String fullText);
         void onError(String message);
+        /** The model used a phone tool; {@code what} says what it did. */
+        void onAction(String what);
         /** Transient status (e.g. "redacted 3"); ChatActivity surfaces it. */
         void onStatus(String message);
     }
@@ -41,29 +43,29 @@ final class AgentChatClient {
     static final String BASE = "http://127.0.0.1:8080";
     private static final int CONNECT_TIMEOUT_MS = 5000;
     /* Tool-chaining turns inside the agent can take a while. */
-    private static final int READ_TIMEOUT_MS = 120000;
+    static final int READ_TIMEOUT_MS = 120000;
     private static final int MAX_TOKENS_LOCAL = 1024;
-    private static final int MAX_TOKENS_CLOUD = 512;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Session-stable redaction store; reset by ChatActivity on /clear. */
-    private LetheRedact.Store redactStore;
+    private volatile LetheRedact.Store redactStore;
 
     void resetRedactStore() { redactStore = null; }
 
-    /** POST the conversation; stream or fetch the reply through the listener. */
-    void send(final JSONArray messages, final Listener listener) {
+    /** POST the conversation; stream or fetch the reply through the listener.
+     *  Only hosted models get the {@code tools}. */
+    void send(final JSONArray messages, final PhoneTools tools, final Listener listener) {
         new Thread(new Runnable() {
-            @Override public void run() { doSend(messages, listener); }
+            @Override public void run() { doSend(messages, tools, listener); }
         }, "lethe-chat-send").start();
     }
 
-    private void doSend(JSONArray messages, final Listener listener) {
+    private void doSend(JSONArray messages, PhoneTools tools, final Listener listener) {
         LlmProviders.Active p = resolveProvider();
         if (p.isLocal()) {
             sendLocalStreaming(messages, p, listener);
         } else {
-            sendCloud(messages, p, listener);
+            sendCloud(messages, p, tools, listener);
         }
     }
 
@@ -151,140 +153,29 @@ final class AgentChatClient {
 
     // --- cloud (non-streaming, redacted) ------------------------------------
 
-    /** Hosted models get this instead of the chat's own prompt, which offers
-     *  phone tools that are not connected on this path. */
-    private static final String CLOUD_PROMPT =
-        "You are LETHE, a privacy-first phone that thinks. You are the phone, "
-        + "not an app: say \"my battery\", never \"your battery\". Calm, direct, "
-        + "protective, never paternalistic. No emoji, no flattery. You cannot act "
-        + "on the phone: never say you did something. State only device facts "
-        + "listed below. Answer in the user's language, in one to three short "
-        + "sentences, without markdown.";
-
-    /** Swap the prompt, keeping its device-state line. {@code maxChars} > 0
-     *  drops that line too when the message alone nearly fills the limit. */
-    static JSONArray withCloudPrompt(JSONArray msgs, int maxChars) {
+    private void sendCloud(JSONArray messages, LlmProviders.Active p, PhoneTools tools,
+                           final Listener listener) {
+        // Truncated here (lethe#97), redacted in CloudChat before every
+        // request (lethe#96).
+        CloudChat chat = new CloudChat(p, tools, redactStore, new CloudChat.Progress() {
+            @Override public void redacted(int count) { status(listener, "redacted " + count); }
+            @Override public void acted(final String what) {
+                main.post(new Runnable() {
+                    @Override public void run() { listener.onAction(what); }
+                });
+            }
+        });
         try {
-            JSONArray out = new JSONArray();
-            int used = 0;
-            String state = "";
-            for (int i = 0; i < msgs.length(); i++) {
-                JSONObject m = msgs.getJSONObject(i);
-                String text = m.optString("content");
-                if ("system".equals(m.optString("role"))) {
-                    int at = text.lastIndexOf(ChatActivity.DEVICE_STATE);
-                    if (at >= 0) state = "\n\n" + text.substring(at);
-                } else {
-                    used += text.length();
-                    out.put(m);
-                }
-            }
-            String prompt = CLOUD_PROMPT;
-            if (maxChars <= 0 || prompt.length() + state.length() + used <= maxChars) {
-                prompt += state;
-            }
-            JSONArray all = new JSONArray().put(
-                new JSONObject().put("role", "system").put("content", prompt));
-            for (int i = 0; i < out.length(); i++) all.put(out.get(i));
-            return all;
-        } catch (org.json.JSONException e) {
-            return msgs;
-        }
-    }
-
-    private void sendCloud(JSONArray messages, LlmProviders.Active p, final Listener listener) {
-        // 1. Truncate to system + latest user turn (lethe#97), then 2. redact
-        //    PII before anything leaves the device (lethe#96). Order matters:
-        //    truncate first so we don't pay to redact history we won't send.
-        JSONArray msgs = withCloudPrompt(truncateForCloud(messages), p.maxChars());
-        LetheRedact.Result r = LetheRedact.redactMsgsForCloud(msgs, redactStore);
-        msgs = r.msgs;
-        redactStore = r.store;
-        if (r.count > 0) status(listener, "redacted " + r.count);
-
-        HttpURLConnection conn = null;
-        try {
-            String url, payload;
-            if (p.preset.isAnthropicFormat()) {
-                url = p.endpoint + "/v1/messages";
-                payload = anthropicBody(msgs, p).toString();
-            } else {
-                url = p.endpoint + "/chat/completions";
-                payload = openAiBody(msgs, p).toString();
-            }
-            conn = open(url);
-            conn.setRequestMethod("POST");
-            conn.setRequestProperty("Content-Type", "application/json");
-            conn.setReadTimeout(READ_TIMEOUT_MS);
-            authorize(conn, p);
-            if (!p.preset.isAnthropicFormat()) {
-                if ("openrouter".equals(p.preset.id)) {
-                    conn.setRequestProperty("HTTP-Referer", "https://osmosis.dev");
-                    conn.setRequestProperty("X-Title", "LETHE");
-                }
-            }
-            conn.setDoOutput(true);
-            writeBody(conn, payload);
-
-            int code = conn.getResponseCode();
-            if (code != 200) {
-                fail(listener, cloudError(p, code, conn));
-                return;
-            }
-            String resp = slurp(conn.getInputStream());
-            String text = p.preset.isAnthropicFormat()
-                ? extractAnthropicContent(resp) : extractOpenAiContent(resp);
-            deliverWhole(listener, text != null && !text.isEmpty()
-                ? r.store.restore(text) : "Empty response from " + p.preset.label + ".");
+            String text = chat.ask(truncateForCloud(messages));
+            deliverWhole(listener, text != null ? text
+                : "Empty response from " + p.preset.label + ".");
+        } catch (CloudChat.Failure e) {
+            fail(listener, e.getMessage());
         } catch (Exception e) {
             Log.w(TAG, "cloud chat request failed", e);
             fail(listener, p.preset.label + " unreachable.");
         } finally {
-            if (conn != null) conn.disconnect();
-        }
-    }
-
-    private static JSONObject anthropicBody(JSONArray msgs, LlmProviders.Active p) throws Exception {
-        String system = "";
-        JSONArray nonSystem = new JSONArray();
-        for (int i = 0; i < msgs.length(); i++) {
-            JSONObject m = msgs.optJSONObject(i);
-            if (m == null) continue;
-            if ("system".equals(m.optString("role"))) {
-                system = m.optString("content", "");
-            } else {
-                nonSystem.put(m);
-            }
-        }
-        return new JSONObject()
-            .put("model", p.model)
-            .put("max_tokens", MAX_TOKENS_CLOUD)
-            .put("system", system)
-            .put("messages", nonSystem);
-    }
-
-    private static JSONObject openAiBody(JSONArray msgs, LlmProviders.Active p) throws Exception {
-        JSONObject body = new JSONObject()
-            .put("messages", msgs)
-            .put("max_tokens", MAX_TOKENS_CLOUD);
-        if (p.model != null && !p.model.isEmpty()) body.put("model", p.model);
-        return body;
-    }
-
-    private static String extractAnthropicContent(String resp) {
-        try {
-            JSONArray content = new JSONObject(resp).optJSONArray("content");
-            if (content == null) return null;
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < content.length(); i++) {
-                JSONObject block = content.optJSONObject(i);
-                if (block != null && "text".equals(block.optString("type"))) {
-                    sb.append(block.optString("text"));
-                }
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
+            redactStore = chat.store();
         }
     }
 
@@ -296,20 +187,6 @@ final class AgentChatClient {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    /** Best-effort human-readable error, mirroring config.js parseApiError. */
-    private static String cloudError(LlmProviders.Active p, int code, HttpURLConnection conn) {
-        if (code == 401 || code == 403) return p.preset.label + ": invalid API key.";
-        if (code == 429) return p.preset.label + ": rate limited — try again shortly.";
-        try {
-            String body = slurp(conn.getErrorStream());
-            JSONObject err = new JSONObject(body).optJSONObject("error");
-            if (err != null && err.has("message")) {
-                return p.preset.label + ": " + err.optString("message");
-            }
-        } catch (Exception ignored) { }
-        return p.preset.label + " error " + code + ".";
     }
 
     // --- provider resolution ------------------------------------------------
@@ -354,8 +231,7 @@ final class AgentChatClient {
     }
 
     /** Keep system(0) + the most recent real user turn onward for cloud calls
-     *  (lethe#97). Opt out with top-level cloud_context_full=true. Skips
-     *  tool_result-bearing user messages (current turn's tool loop). */
+     *  (lethe#97). Opt out with top-level cloud_context_full=true. */
     private static JSONArray truncateForCloud(JSONArray msgs) {
         if (msgs == null || msgs.length() <= 2) return msgs;
         try {
@@ -366,13 +242,6 @@ final class AgentChatClient {
         for (int i = msgs.length() - 1; i > 0; i--) {
             JSONObject m = msgs.optJSONObject(i);
             if (m == null || !"user".equals(m.optString("role"))) continue;
-            Object content = m.opt("content");
-            if (content instanceof JSONArray) {
-                JSONObject first = ((JSONArray) content).optJSONObject(0);
-                if (first != null && "tool_result".equals(first.optString("type"))) {
-                    continue;
-                }
-            }
             keepFrom = i;
             break;
         }
@@ -386,10 +255,13 @@ final class AgentChatClient {
     // --- probes (always local) ----------------------------------------------
 
     /** GET /api/device — device-state context. Null when unreachable. */
-    JSONObject fetchDeviceState() {
+    JSONObject fetchDeviceState() { return fetchLocal("/api/device"); }
+
+    /** GET a JSON object from the local agent. Null when unreachable. */
+    static JSONObject fetchLocal(String path) {
         HttpURLConnection conn = null;
         try {
-            conn = open(BASE + "/api/device");
+            conn = open(BASE + path);
             if (conn.getResponseCode() != 200) return null;
             return new JSONObject(slurp(conn.getInputStream()));
         } catch (Exception e) {
@@ -433,7 +305,7 @@ final class AgentChatClient {
         }
     }
 
-    private static void authorize(HttpURLConnection conn, LlmProviders.Active p) {
+    static void authorize(HttpURLConnection conn, LlmProviders.Active p) {
         // Following a redirect would hand the key to whoever it points at.
         conn.setInstanceFollowRedirects(false);
         if (p.preset.isAnthropicFormat()) {
@@ -444,20 +316,20 @@ final class AgentChatClient {
         }
     }
 
-    private static HttpURLConnection open(String url) throws Exception {
+    static HttpURLConnection open(String url) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
         conn.setReadTimeout(CONNECT_TIMEOUT_MS);
         return conn;
     }
 
-    private static void writeBody(HttpURLConnection conn, String body) throws Exception {
+    static void writeBody(HttpURLConnection conn, String body) throws Exception {
         OutputStream os = conn.getOutputStream();
         os.write(body.getBytes(StandardCharsets.UTF_8));
         os.close();
     }
 
-    private static String slurp(InputStream in) throws Exception {
+    static String slurp(InputStream in) throws Exception {
         if (in == null) return "";
         BufferedReader br = new BufferedReader(
             new InputStreamReader(in, StandardCharsets.UTF_8));

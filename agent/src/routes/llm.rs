@@ -12,9 +12,8 @@ const LLAMA_PORT: u16 = 8081;
 const MODELS_DIR: &str = "/data/lethe/models";
 const LLAMA_BIN: &str = "/system/extras/lethe/bin/llama-server";
 
-/// Appended to the system prompt on upstream calls. The app's prompt
-/// describes system tools; none are connected on this path, so without
-/// this the model claims actions it cannot perform.
+/// Appended to the system prompt on upstream calls. No tools are connected on
+/// this path; without this the model claims actions it cannot perform.
 const UPSTREAM_NOTE: &str = "\n\nIn this session no tools are connected. \
 Never say you performed an action. State only device facts listed under \
 \"Current device state\". Your reply is spoken aloud: answer in the user's \

@@ -108,7 +108,7 @@ public class VoiceActivity extends Activity implements VoiceIo.SttListener {
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 Intent chat = new Intent(VoiceActivity.this, ChatActivity.class);
-                chat.putExtra(ChatActivity.EXTRA_QUERY, transcript);
+                ChatActivity.spokenQuery = transcript;
                 chat.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                     | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 startActivity(chat);

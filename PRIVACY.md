@@ -66,6 +66,10 @@ What is sent:
 - The message you just wrote. Earlier messages of the conversation stay on the device.
 - The device state shown to the assistant: battery level, connectivity, Tor, burner mode,
   dead man's switch and blocked-tracker count.
+- What the assistant looks up on the phone to answer you: memory, storage, uptime and Android
+  version, and the result of each action it takes.
+- The names of matching contacts, when you ask it to call or text someone. LETHE asks you first,
+  every time.
 
 Before sending, LETHE replaces phone numbers, email addresses, bank account numbers (IBAN),
 coordinates and IP addresses with placeholders, and puts them back in the reply on the

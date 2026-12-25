@@ -109,6 +109,8 @@ Minimalist single-page home: wallpaper, breathing clock, living mascot. No dock,
 ### LETHE agent
 Guardian-personality AI built into the OS (package `org.osmosis.lethe.agent`, localhost:8080). Full spec in [agent/agent.yaml](agent/agent.yaml). Multi-provider LLM routing in [agent/providers.yaml](agent/providers.yaml).
 
+With a hosted model, the chat can act on the phone: read system and privacy status, set timers and alarms, switch the flashlight and Bluetooth, open apps and look up a contact. Calls and texts are only prepared; you tap to call or send. The chat shows what was really done, separately from what the model says. The model gets no shell, file, package or message-reading access. The model on the phone, and OVHcloud without a key, answer questions but cannot act yet.
+
 ---
 
 ## Protection Domains (guardian modules)

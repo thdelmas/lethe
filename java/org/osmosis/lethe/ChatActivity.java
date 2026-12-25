@@ -36,12 +36,11 @@ import java.util.List;
 public class ChatActivity extends Activity
         implements AgentChatClient.Listener, VoiceIo.SttListener {
 
-    /** String extra: a query to send immediately on open — used by
-     *  VoiceActivity to hand a transcript off to the streaming UI. */
+    /** String extra: a question to put in the input box. Any app can open this
+     *  screen, and what is sent may act on the phone, so the user sends it. */
     static final String EXTRA_QUERY = "lethe.extra.QUERY";
 
-    /* Verbatim from static/launcher-chat.js so local-core behavior is
-     * identical whichever surface the user reaches. */
+    /* For the model on this phone. Hosted models get CloudChat's prompt. */
     static final String SYSTEM_PROMPT_BASE =
         "You are LETHE, a privacy-hardened mobile operating system that thinks. "
         + "You are not an app — you ARE the phone. Speak in short, clear sentences. "
@@ -54,21 +53,15 @@ public class ChatActivity extends Activity
         + "Never evaluate the user's life or productivity — report system facts only. "
         + "Never escalate beyond privacy tools — protect through encryption and erasure, never aggression. "
         + "You are always LETHE, always the system. One device, one user, one scope.\n\n"
-        + "You have full system access through tools. You can: "
-        + "make phone calls (make_call), send and read SMS (send_sms, read_sms), "
-        + "search and add contacts (get_contacts, add_contact), "
-        + "run shell commands (run_shell), read device hardware and OS info (get_system_info), "
-        + "browse and read files (list_files, read_file), write files (write_file), "
-        + "manage Android packages (list_packages, manage_package), "
-        + "check dead man's switch status (get_dms_status), "
-        + "and control networking — WiFi, Bluetooth, airplane mode (network_action). "
-        + "When the user says a name instead of a number, use get_contacts to resolve it first. "
-        + "Use these tools to answer questions about the device, diagnose problems, "
-        + "configure the system, and manage software. Prefer tools over guessing. "
-        + "When a task needs multiple steps, chain tool calls across turns.";
+        + "You cannot act on the phone in this chat. Never say you did something. "
+        + "State only device facts listed below.";
 
     /** Starts the last line of the system prompt. */
     static final String DEVICE_STATE = "Current device state:";
+
+    /** What the user just said to VoiceActivity, sent as soon as this opens.
+     *  A field, not an extra: other apps cannot set it. */
+    static String spokenQuery;
 
     private static final int CONV_SOFT_LIMIT = 50;
     private static final int CONV_HARD_LIMIT = 100;
@@ -80,6 +73,7 @@ public class ChatActivity extends Activity
     private static final int REQ_MIC = 1;
 
     private final AgentChatClient client = new AgentChatClient();
+    private final PhoneTools tools = new PhoneTools(this);
     private final VoiceIo voice = new VoiceIo();
     private ChatStage stage;
     /** A spoken question gets a spoken answer; a typed one stays silent. */
@@ -127,12 +121,16 @@ public class ChatActivity extends Activity
     }
 
     private void handleQuery(android.content.Intent intent) {
+        String spoken = spokenQuery;
+        spokenQuery = null;
+        if (spoken != null && !spoken.trim().isEmpty()) {
+            sendText(spoken.trim());
+            return;
+        }
         if (intent == null) return;
         String query = intent.getStringExtra(EXTRA_QUERY);
         intent.removeExtra(EXTRA_QUERY);
-        if (query != null && !query.trim().isEmpty()) {
-            sendText(query.trim());
-        }
+        if (query != null) input.setText(query.trim());
     }
 
     private void buildUi() {
@@ -391,7 +389,7 @@ public class ChatActivity extends Activity
                             sHistory.set(0, sys);
                             sHistory.add(new JSONObject()
                                 .put("role", "user").put("content", text));
-                            client.send(new JSONArray(sHistory), ChatActivity.this);
+                            client.send(new JSONArray(sHistory), tools, ChatActivity.this);
                         } catch (Exception e) {
                             onError("Could not build request.");
                         }
@@ -442,6 +440,15 @@ public class ChatActivity extends Activity
     protected void onStop() {
         super.onStop();
         stage.stopSpeaking();
+    }
+
+    /** What a tool really did, above the reply, whatever the model says. */
+    @Override
+    public void onAction(String what) {
+        Row row = new Row(false, what);
+        int at = streamingRow != null ? rows.indexOf(streamingRow) : rows.size();
+        rows.add(at, row);
+        adapter.notifyDataSetChanged();
     }
 
     /** Transient status from the client — e.g. "redacted 3" before a cloud
