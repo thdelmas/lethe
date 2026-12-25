@@ -96,13 +96,13 @@ lethe_strip_pixel_google_apps() {
     local apps='(DevicePersonalizationPrebuilt|DeviceIntelligenceNetworkPrebuilt|AmbientSensePrebuilt|HotwordEnrollment)[A-Za-z0-9_]*'
     local f
     for f in vendor/google/*/*-vendor.mk; do
-        [ -f "$f" ] && grep -qE "^\s*$apps\s*\\\\?\s*$" "$f" || continue
+        grep -qsE "^\s*$apps\s*\\\\?\s*$" "$f" || continue
         sed -i -E "/^\s*$apps\s*\\\\?\s*$/d" "$f"
         echo "  -> Stripped Google assistant apps from $f."
     done
 
     for f in device/google/*/overlay*/frameworks/base/core/res/res/values/config.xml; do
-        [ -f "$f" ] && grep -q '>com\.google\.android\.as[/<]' "$f" || continue
+        grep -qs '>com\.google\.android\.as[/<]' "$f" || continue
         sed -i -E \
             -e '/name="config_(default|system)/s#>com\.google\.android\.as(/[^<]*)?<#><#' \
             -e '/name="config_adaptive_sleep_available"/s#>true<#>false<#' "$f"
