@@ -5,21 +5,35 @@ use axum::routing::post;
 use axum::{Json, Router};
 use tokio::process::Command;
 
-const WHISPER_BIN: &str = "/system/extras/lethe/bin/whisper-cpp";
-const WHISPER_MODEL: &str = "/data/lethe/models/ggml-tiny.bin";
+const WHISPER_BIN: &str = "/system/bin/lethe-whisper";
+/// Same program for processors with 8-bit dot products: about 40% faster.
+const WHISPER_BIN_FAST: &str = "/system/bin/lethe-whisper-dotprod";
+const WHISPER_MODEL: &str = "/system/extras/lethe/voice/ggml-tiny-q8_0.bin";
 const SHERPA_BIN: &str = "/system/extras/lethe/bin/sherpa-onnx-offline";
 const SHERPA_MODEL_DIR: &str = "/data/lethe/models/sherpa-onnx";
 const PIPER_BIN: &str = "/system/extras/lethe/bin/piper";
 const PIPER_MODEL: &str = "/data/lethe/models/piper/voice.onnx";
-const SHERPA_TTS_BIN: &str = "/system/extras/lethe/bin/sherpa-onnx-offline-tts";
-const SHERPA_TTS_MODEL_DIR: &str = "/data/lethe/models/sherpa-onnx-tts";
-const TMP_AUDIO: &str = "/data/local/tmp/lethe-audio";
+const SHERPA_TTS_BIN: &str = "/system/bin/lethe-tts";
+/// One folder per language (model.onnx, tokens.txt) + espeak-ng-data/.
+const SHERPA_TTS_MODEL_DIR: &str = "/system/extras/lethe/voice";
+/// Recordings pass through here, so only root may look inside.
+const TMP_AUDIO: &str = "/data/lethe/audio/clip";
 
 /// Engine paths are env-overridable (same pattern as LETHE_ORGANS_*)
 /// so a sideloaded daemon on a diag build can point at engines in
 /// /data/local/tmp without a system image rebuild.
 fn env_or(var: &str, default: &str) -> String {
     std::env::var(var).unwrap_or_else(|_| default.to_string())
+}
+
+/// Path prefix for temporary audio, in a folder made for this user alone.
+fn tmp_audio() -> String {
+    use std::os::unix::fs::DirBuilderExt;
+    let prefix = env_or("LETHE_AUDIO_TMP", TMP_AUDIO);
+    if let Some(dir) = std::path::Path::new(&prefix).parent() {
+        let _ = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir);
+    }
+    prefix
 }
 
 /// POST /v1/audio/transcriptions — OpenAI-compatible STT endpoint.
@@ -46,7 +60,7 @@ async fn transcribe(mut multipart: Multipart) -> Json<serde_json::Value> {
     };
 
     // Write audio to temp file
-    let tmp = env_or("LETHE_AUDIO_TMP", TMP_AUDIO);
+    let tmp = tmp_audio();
     let input_path = format!("{tmp}.webm");
     let wav_path = format!("{tmp}.wav");
 
@@ -141,15 +155,24 @@ async fn try_sherpa(wav_path: &str) -> Option<String> {
         .map(|l| l.to_string())
 }
 
+fn whisper_bin() -> String {
+    let cpu = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
+    let has = |feature: &str| cpu.split_whitespace().any(|w| w == feature);
+    let fast = has("asimddp") && has("asimdhp") && std::path::Path::new(WHISPER_BIN_FAST).exists();
+    env_or("LETHE_WHISPER_BIN", if fast { WHISPER_BIN_FAST } else { WHISPER_BIN })
+}
+
 fn try_whisper_blocking(wav_path: &str) -> Option<String> {
-    let output = std::process::Command::new(env_or("LETHE_WHISPER_BIN", WHISPER_BIN))
+    let output = std::process::Command::new(whisper_bin())
         .args([
             "-m",
             &env_or("LETHE_WHISPER_MODEL", WHISPER_MODEL),
             "-f",
             wav_path,
             "--no-timestamps",
-            // Without this whisper takes everything for English.
+            // Without this whisper takes everything for English. Do not
+            // shorten --audio-ctx to save time: it then hears short
+            // questions two or three times over.
             "--language",
             "auto",
         ])
@@ -178,12 +201,12 @@ struct SpeechRequest {
 /// model is the avatar's voice (docs/design/voice-io.md — identity,
 /// chosen once).
 async fn speak(Json(req): Json<SpeechRequest>) -> axum::response::Response {
-    let text = req.input.trim().to_string();
+    let text = speakable(&req.input);
     if text.is_empty() {
         return (StatusCode::BAD_REQUEST, "empty input").into_response();
     }
     let voice = req.voice.filter(|v| !v.is_empty());
-    let out_path = format!("{}-tts.wav", env_or("LETHE_AUDIO_TMP", TMP_AUDIO));
+    let out_path = format!("{}-tts.wav", tmp_audio());
 
     let ok = try_piper(&text, voice.as_deref(), &out_path).await
         || try_sherpa_tts(&text, voice.as_deref(), &out_path).await;
@@ -200,6 +223,37 @@ async fn speak(Json(req): Json<SpeechRequest>) -> axum::response::Response {
             "No TTS engine available (need piper or sherpa-onnx-offline-tts)",
         )
             .into_response(),
+    }
+}
+
+/// Drops Markdown marks, which the voice would read out or stumble on.
+fn speakable(text: &str) -> String {
+    text.replace(['*', '`', '#', '_', '✓', '✗'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The language a reply is written in, among those with a voice. Counts
+/// common words; English when nothing decides it.
+fn language_of(text: &str) -> &'static str {
+    const EN: &str = " the is are and to of in it you your for on with not have i can this what was ";
+    const ES: &str = " el la los las es está son y de en que un una por para con no tu su se lo del al \
+                      ya hay puedo qué he más ";
+    const FR: &str = " le la les est sont et de en que un une pour avec ne pas votre vous je il elle \
+                      des du au ce c'est j'ai dans sur plus d'un l'heure a ";
+    let lower = text.to_lowercase().replace('’', "'");
+    let count = |list: &str| {
+        lower
+            .split(|c: char| !c.is_alphanumeric() && c != '\'')
+            .filter(|w| !w.is_empty() && list.contains(&format!(" {w} ")))
+            .count()
+    };
+    let marks = |set: &str| lower.chars().filter(|c| set.contains(*c)).count();
+    let (en, es, fr) = (count(EN), count(ES) + marks("ñ¿¡áíóú"), count(FR) + marks("çèêàùûœ"));
+    if es > en && es >= fr {
+        "es"
+    } else if fr > en {
+        "fr"
+    } else {
+        "en"
     }
 }
 
@@ -224,16 +278,18 @@ async fn try_piper(text: &str, voice: Option<&str>, out_path: &str) -> bool {
     matches!(child.wait().await, Ok(s) if s.success())
 }
 
-/// Model dir holds model.onnx + tokens.txt + espeak-ng-data/.
 async fn try_sherpa_tts(text: &str, voice: Option<&str>, out_path: &str) -> bool {
-    let dir = voice
-        .map(str::to_string)
-        .unwrap_or_else(|| env_or("LETHE_SHERPA_TTS_MODEL_DIR", SHERPA_TTS_MODEL_DIR));
+    let dir = env_or("LETHE_SHERPA_TTS_MODEL_DIR", SHERPA_TTS_MODEL_DIR);
+    let voice =
+        voice.map(str::to_string).unwrap_or_else(|| format!("{dir}/{}", language_of(text)));
     let status = Command::new(env_or("LETHE_SHERPA_TTS_BIN", SHERPA_TTS_BIN))
-        .arg(format!("--vits-model={dir}/model.onnx"))
-        .arg(format!("--vits-tokens={dir}/tokens.txt"))
+        .arg("--num-threads=4")
+        .arg(format!("--vits-model={voice}/model.onnx"))
+        .arg(format!("--vits-tokens={voice}/tokens.txt"))
         .arg(format!("--vits-data-dir={dir}/espeak-ng-data"))
         .arg(format!("--output-filename={out_path}"))
+        // Whatever follows is text, even if a reply starts like an option.
+        .arg("--")
         .arg(text)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -250,7 +306,28 @@ pub fn router() -> Router {
 
 #[cfg(test)]
 mod tests {
-    use super::spoken_words;
+    use super::{language_of, speakable, spoken_words};
+
+    #[test]
+    fn voice_follows_the_reply() {
+        for (want, text) in [
+            ("en", "Your battery is at 84 percent."),
+            ("en", "Timer: 5 min"),
+            ("es", "El temporizador de cinco minutos ya está en marcha."),
+            ("es", "Listo, la linterna está encendida."),
+            ("fr", "Le minuteur de dix minutes est lancé."),
+            ("fr", "C'est fait, la lampe est allumée."),
+            ("fr", "Votre batterie est à 84 %."),
+        ] {
+            assert_eq!(language_of(text), want, "{text}");
+        }
+    }
+
+    #[test]
+    fn marks_are_not_spoken() {
+        assert_eq!(speakable("## Done\n**Bluetooth** is `off`"), "Done Bluetooth is off");
+        assert_eq!(speakable(" ** "), "");
+    }
 
     #[test]
     fn silence_is_empty() {

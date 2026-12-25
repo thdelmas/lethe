@@ -124,6 +124,7 @@ public class ChatActivity extends Activity
         String spoken = spokenQuery;
         spokenQuery = null;
         if (spoken != null && !spoken.trim().isEmpty()) {
+            speakReply = true;
             sendText(spoken.trim());
             return;
         }

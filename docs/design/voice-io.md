@@ -42,11 +42,11 @@ handed). OpenAI-compatible routes, so any client speaks them:
   Engine order: piper → sherpa-onnx-offline-tts (sherpa runs piper
   .onnx voices and is the easier Android cross-compile).
 
-Engine binaries/models are **not** packaged in the image yet; paths
-default to `/system/extras/lethe/bin` + `/data/lethe/models` and every
-one is env-overridable (`LETHE_WHISPER_*`, `LETHE_PIPER_*`,
-`LETHE_SHERPA_*`, `LETHE_AUDIO_TMP`) so a sideloaded daemon on the
-diag build runs engines from `/data/local/tmp`. Build/fetch/push:
+On arm64 the image carries whisper.cpp and sherpa-onnx with an English, a
+Spanish and a French voice, in `/system/bin` and
+`/system/extras/lethe/voice`. Every path is env-overridable
+(`LETHE_WHISPER_*`, `LETHE_PIPER_*`, `LETHE_SHERPA_*`,
+`LETHE_AUDIO_TMP`). Build/fetch/push:
 [tools/voice-engines/](../../tools/voice-engines/README.md).
 
 ## The pipeline
@@ -155,7 +155,7 @@ Measured on bramble, sideloaded daemon as `shell`, `live3d=false`:
 - **Graceful degradation**: with no TTS engine on-device the ▶ returns
   503, the app logs it and stays alive — zero crashes across the pass.
 
-Open: an on-device TTS binary (sherpa-onnx is the vehicle) and a live
+Open at the time: a live
 brain — the packaged daemon still restart-loops on sepolicy, and even
 the sideloaded one has no LLM provider (`providers.yaml` unpackaged),
 so replies currently 502. Neither blocks the voice transport.

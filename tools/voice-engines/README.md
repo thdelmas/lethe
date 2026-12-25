@@ -1,30 +1,38 @@
 # voice-engines — STT/TTS engine kit for the agent core
 
-The core's audio routes (`agent/src/routes/audio.rs`) shell out to
-engines it does **not** ship: STT = sherpa-onnx → whisper.cpp, TTS =
-piper → sherpa-onnx-offline-tts. This kit builds the binaries, fetches
-the models, and sideloads both to a device — the missing half of
-docs/design/voice-io.md V0.
+The core's audio routes (`agent/src/routes/audio.rs`) run separate programs
+for speech. This kit builds them and fetches the models. All of it runs on
+the phone, with no network.
+
+| Program | Does | Built from |
+|---|---|---|
+| `lethe-whisper`, `lethe-whisper-dotprod` | speech to text; the second needs a newer processor and is about 40% faster | whisper.cpp |
+| `lethe-tts` | text to speech in English, Spanish and French | sherpa-onnx |
 
 ## Scripts
 
 | Script | What |
 |---|---|
-| `fetch-models.sh` | whisper ggml-tiny + piper voices (en/es/fr) → `models/` |
-| `build-host.sh` | whisper-cli for this machine + piper via pip → `dist/host/` |
-| `build-android.sh` | whisper-cli for arm64-v8a via the NDK → `dist/android/` |
+| `versions.sh` | pinned sources, models and checksums |
+| `fetch-models.sh` | whisper tiny, the piper voices, pronunciation data → `models/` |
+| `build-android.sh` | programs and models for the image → `dist/android/` |
+| `push-device.sh` | install `dist/android/` on a connected userdebug phone |
+| `build-host.sh` | the same engines for this machine → `dist/host/` |
 | `host-brain.sh` | run the agent core here (chat, speech, device state) and `adb reverse` the phone onto it |
-| `push-device.sh` | adb-push binaries+models to `/data/local/tmp/lethe-voice`, print the env exports for the sideloaded daemon |
 
-Everything lands under this directory (`work/`, `models/`, `dist/` —
-all gitignored). Nothing here ships in an image; packaging engines
-into `/system/extras/lethe/bin` is a later, deliberate step.
+`work/`, `models/` and `dist/` are gitignored. Where the voices come from
+and what their licences ask is in [VOICES.md](VOICES.md).
+
+## In the image
+
+Run `fetch-models.sh`, then `build-android.sh`, before `apply-overlays.sh`.
+The overlay step puts the programs in `/system/bin` and the models in
+`/system/extras/lethe/voice` (about 230 MB) on arm64 devices. Without a
+build it says so and the image has no speech.
 
 ## Two test loops
 
-**On-device (diag build):** `fetch-models.sh` → `build-android.sh` →
-`push-device.sh`, then run the sideloaded daemon with the printed
-`LETHE_*` exports. The app talks to `127.0.0.1:8080` as always.
+**On the phone:** `push-device.sh`, then restart the agent.
 
 **Host brain (no working daemon on device):** `fetch-models.sh` →
 `build-host.sh` → `host-brain.sh`. It starts the agent core on this machine
@@ -43,13 +51,8 @@ oldest turns. The app considers this brain local, so messages are sent
 
 ## Notes
 
-- The default voice is `en_US-amy-medium`; `es_ES-davefx-medium` and
-  `fr_FR-siwis-medium` are fetched too — the voice picker (V2) chooses
-  among them via the `voice` field of `POST /v1/audio/speech`.
-- sherpa-onnx binaries (STT fast path + TTS fallback) are not built
-  here yet: their Android build drags in an onnxruntime fetch per
-  target. whisper+piper cover V0; add sherpa when latency data says so.
-- Engine paths are env-overridable in the core (`LETHE_WHISPER_BIN`,
-  `LETHE_WHISPER_MODEL`, `LETHE_PIPER_BIN`, `LETHE_PIPER_MODEL`,
-  `LETHE_SHERPA_*`) precisely so these sideloaded paths work without a
-  system image rebuild.
+- The agent picks the voice by the language of the reply. The host-brain loop
+  uses one voice for everything: `VOICE=fr_FR-siwis-medium ./host-brain.sh`.
+- Engine paths can be changed with `LETHE_WHISPER_BIN`,
+  `LETHE_WHISPER_MODEL`, `LETHE_PIPER_BIN`, `LETHE_PIPER_MODEL` and
+  `LETHE_SHERPA_*`.

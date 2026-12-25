@@ -14,7 +14,7 @@ export LETHE_AUDIO_TMP="$tmp/audio"
 export LETHE_WHISPER_BIN="$root/dist/host/whisper-cli"
 export LETHE_WHISPER_MODEL="$root/models/ggml-tiny.bin"
 export LETHE_PIPER_BIN="$root/dist/host/piper"
-export LETHE_PIPER_MODEL="$root/models/piper/${VOICE:-en_US-amy-medium}.onnx"
+export LETHE_PIPER_MODEL="$root/models/piper/${VOICE:-en_US-kristin-medium}.onnx"
 # OVHcloud refuses prompts over 1000 characters from callers without a key.
 if [ -z "${LETHE_LLM_UPSTREAM:-}${LETHE_LLM_KEY:-}" ]; then
     export LETHE_LLM_MAX_CHARS="${LETHE_LLM_MAX_CHARS:-950}"

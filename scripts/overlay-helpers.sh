@@ -322,3 +322,30 @@ lethe_bundle_agent() {
     add_to_system "$bin" "system/bin/lethe-agent"
     echo "  -> LETHE agent backend bundled (arm64-v8a)."
 }
+
+# Bundle the voice programs (speech to text, text to speech) and their models
+# when tools/voice-engines/build-android.sh has been run. Without them the
+# agent answers in text only. arm64 only, like the agent.
+# Args: <script_dir> <prebuilt_arch>
+lethe_bundle_voice() {
+    local dist="$1/tools/voice-engines/dist/android" f
+    if [ "$2" != "arm64-v8a" ] || [ ! -d "$dist/voice" ]; then
+        echo "  -> Voice programs not bundled ($2 / no build); no speech in this image."
+        return 0
+    fi
+    for f in bin/lethe-tts bin/lethe-whisper bin/lethe-whisper-dotprod \
+             voice/ggml-tiny-q8_0.bin voice/espeak-ng-data/phontab \
+             voice/en/model.onnx voice/es/model.onnx voice/fr/model.onnx; do
+        if [ ! -s "$dist/$f" ]; then
+            echo "  -> ERROR: $f missing. Run tools/voice-engines/build-android.sh again" >&2
+            return 1
+        fi
+    done
+    for f in "$dist"/bin/*; do
+        add_to_system "$f" "system/bin/$(basename "$f")"
+    done
+    while IFS= read -r f; do
+        add_to_system "$dist/voice/$f" "system/extras/lethe/voice/$f"
+    done < <(cd "$dist/voice" && find . -type f -printf '%P\n' | sort)
+    echo "  -> Voice programs bundled (English, Spanish, French)."
+}

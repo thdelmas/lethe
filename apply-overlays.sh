@@ -412,6 +412,7 @@ add_to_system "$SCRIPT_DIR/scripts/runtime/lethe-agent-start.sh" "system/bin/let
 install_initrc init.lethe-agent.rc agent
 
 lethe_bundle_agent "$SCRIPT_DIR" "$PREBUILT_ARCH" "$PROPS_TARGET"
+lethe_bundle_voice "$SCRIPT_DIR" "$PREBUILT_ARCH"
 echo "  -> LETHE agent packaging complete."
 
 # ── 12. SELinux policy ──
