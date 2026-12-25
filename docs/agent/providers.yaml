@@ -286,8 +286,7 @@ tasks:
 # ── Routing logic ──
 routing:
   connectivity_check:
-    url: "https://connectivity.grapheneos.org/generate_204"
-    timeout_ms: 5000
+    source: "route"  # is there a way out; no server is contacted
     cache_ttl_s: 30
   offline_behavior: "local_only"
   offline_greeting: "I am running on my own. Private but limited."

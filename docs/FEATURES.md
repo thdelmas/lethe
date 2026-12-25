@@ -22,7 +22,7 @@ On Pixels, also removes Device Personalization and its download helper, Ambient 
 - **DNS** — every name lookup goes through Tor, Android's own included. No lookups work until Tor has connected.
 - **Firewall** — default-deny, per-app grants, VPN lockdown kills network on drop.
 - **NTP** — `time.cloudflare.com` (no Google NTP).
-- **Captive portal** — the check is switched off, so Android contacts no server to test a connection. Wi-Fi login pages do not open by themselves. The LETHE agent asks `connectivity.grapheneos.org` when it reports whether the phone is online.
+- **Captive portal** — the check is switched off, so Android contacts no server to test a connection. Wi-Fi login pages do not open by themselves. LETHE's own "online" status asks no server either; it means connected to a network, not that the internet answers.
 
 ### Tracker blocking
 System-level hosts file from StevenBlack + AdAway, refreshed every 7 days.

@@ -21,7 +21,7 @@ async fn get_device() -> Json<DeviceState> {
         trackers_blocked: read_tracker_count().await,
         battery: read_battery_level().await,
         battery_charging: read_battery_charging().await,
-        connectivity: detect_connectivity().await,
+        connectivity: detect_connectivity().into(),
         dead_mans_switch: prop_bool("persist.lethe.deadman.enabled").await,
     })
 }
@@ -79,27 +79,26 @@ async fn read_tracker_count() -> u32 {
         .count() as u32
 }
 
-async fn detect_connectivity() -> String {
-    // Quick check: can we reach the GrapheneOS connectivity endpoint?
-    let result = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        tokio::process::Command::new("sh")
-            .arg("-c")
-            .arg("curl -so /dev/null -w '%{http_code}' --max-time 4 https://connectivity.grapheneos.org/generate_204")
-            .output(),
-    )
-    .await;
+/// Is there a way out of this phone? Asks the kernel for a route: connecting a
+/// UDP socket sends nothing. A real request on every check would tell someone
+/// when this phone is in use.
+fn detect_connectivity() -> &'static str {
+    // Addresses reserved for documentation; they belong to nobody.
+    let routes = [("0.0.0.0:0", "192.0.2.1:9"), ("[::]:0", "[2001:db8::1]:9")];
+    let connected = routes.iter().any(|(from, to)| {
+        std::net::UdpSocket::bind(from).and_then(|s| s.connect(to)).is_ok()
+    });
+    if connected { "online" } else { "offline" }
+}
 
-    match result {
-        Ok(Ok(output)) => {
-            let code = String::from_utf8_lossy(&output.stdout);
-            if code.trim() == "204" {
-                "online".into()
-            } else {
-                "captive_portal".into()
-            }
-        }
-        _ => "offline".into(),
+/// The same answer from Android's own report, for a phone read over adb.
+/// "online" means connected to a network, not that a given site answers.
+fn network_status(dump: &str) -> &'static str {
+    let active = dump.lines().find_map(|l| l.trim().strip_prefix("Active default network:"));
+    match active.map(str::trim) {
+        Some(id) if id.starts_with(|c: char| c.is_ascii_digit()) => "online",
+        Some("none") => "offline",
+        _ => "unknown",
     }
 }
 
@@ -119,8 +118,7 @@ echo tor=$(getprop init.svc.lethe_tor); \
 echo burner=$(getprop persist.lethe.burner.enabled); \
 echo dms=$(getprop persist.lethe.deadman.enabled); \
 echo trackers=$(grep -c '^0.0.0.0' /system/etc/hosts); \
-dumpsys connectivity 2>/dev/null | grep -qE 'Active default network: [0-9]' \
-&& echo net=online || echo net=offline";
+dumpsys connectivity 2>/dev/null | grep 'Active default network:'";
 
 async fn get_device_adb() -> axum::response::Response {
     use axum::{http::StatusCode, response::IntoResponse};
@@ -145,7 +143,7 @@ fn parse_adb_state(out: &str) -> DeviceState {
         battery: get("level:").parse().ok(),
         // BatteryManager: 2 = charging, 5 = full.
         battery_charging: get("status:").parse::<u8>().ok().map(|s| s == 2),
-        connectivity: if get("net=") == "online" { "online" } else { "offline" }.into(),
+        connectivity: network_status(out).into(),
         dead_mans_switch: on("dms="),
     }
 }
@@ -157,7 +155,7 @@ mod tests {
     #[test]
     fn parses_adb_output() {
         let d = parse_adb_state(
-            "  status: 2\n  level: 14\ntor=running\nburner=false\ndms=\ntrackers=37\nnet=offline\n",
+            "  status: 2\n  level: 14\ntor=running\nburner=false\ndms=\ntrackers=37\nActive default network: none\n",
         );
         assert_eq!((d.battery, d.battery_charging), (Some(14), Some(true)));
         assert!(d.tor && !d.burner_mode && !d.dead_mans_switch);
@@ -168,5 +166,13 @@ mod tests {
     fn missing_values_are_unknown_not_invented() {
         let d = parse_adb_state("");
         assert_eq!((d.battery, d.battery_charging, d.tor), (None, None, false));
+        assert_eq!(d.connectivity, "unknown");
+    }
+
+    #[test]
+    fn network_status_comes_from_android() {
+        assert_eq!(network_status("NetworkFactories:\n\nActive default network: 108\n"), "online");
+        assert_eq!(network_status("Active default network: none\n"), "offline");
+        assert_eq!(network_status("Can't find service: connectivity\n"), "unknown");
     }
 }
